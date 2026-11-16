@@ -11,8 +11,11 @@ The released builds of the Fadenstack apps: the clients people use with their or
 
 More about each app: [fadenstack.com/agents](https://fadenstack.com/agents/).
 
-The apps are free to use. They are not open source, and this repository contains no source code. Their terms of
-use are published with their first releases.
+The apps are free to use. This repository contains no source code.
+
+- The Office add-ins and the Chrome extension are not open source. Their terms of use are published with their
+  first releases.
+- The Nextcloud app is open source under AGPL-3.0-or-later. Its source code is published with its first release.
 
 ## Getting an app
 
