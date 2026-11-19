@@ -157,6 +157,11 @@ jobs:
           python core/release/update_feed.py apps-build --source apps.yaml --out "$WORK/list"
           # What the app's step gives this repository: only below updates/v1/<app>/.
           if [ -d "$WORK/repo" ]; then
+            # Plain files and folders only: a link would point the commit elsewhere.
+            if [ -n "$(cd "$WORK/repo" && find . ! -type f ! -type d)" ]; then
+              echo "::error::The app's step gave something that is neither a file nor a folder"
+              exit 1
+            fi
             (cd "$WORK/repo" && find . -type f) | while IFS= read -r f; do
               case "${f#./}" in
                 "updates/v1/$APP/"*) ;;
