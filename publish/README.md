@@ -39,13 +39,21 @@ Delete the draft afterwards: a draft of the same tag stops the next run.
 |---|---|
 | `APP_RELEASES_READ_TOKEN` | A fine-grained token, read only: *Contents* of the private app repositories (`faden-agent-desktop`, then the Office and Chrome ones), for their prereleases and `CHANGELOG.md` |
 
-**Repository secrets**, used by the daily app list run, which no one approves:
+**The environment `feeds`** (deployment branches: `main` only; no reviewer, since the daily run waits for no one) holds the
+keys of the app list run (`app-list.yml`). Moved there, they reach no workflow run on another branch. **Delete the
+repository-level copies after the move:** otherwise a workflow without `environment:` still reads them. Each key reaches
+only the step that signs with it.
 
-| Secret | What it is |
+| Secret (`feeds`) | What it is |
 |---|---|
-| `APPS_FEED_SIGNING_KEY` | Signs `apps.json` (core's key; already in use) |
+| `APPS_FEED_SIGNING_KEY` | Signs `apps.json` (core's key; today a repository secret) |
 | `DESKTOP_FEED_SIGNING_KEY` | Signs the desktop's indexes: the private half of `fadenstack-desktop-2026-11` (`%USERPROFILE%\.fadenstack-release\desktop-feed-signing.key`, the same as the desktop repository's secret) |
-| `FEED_DEPLOY_SSH_KEY`, `FEED_DEPLOY_HOST`, `FEED_DEPLOY_KNOWN_HOSTS` | Put the signed files on fadenstack.com (already in use) |
+| `FEED_DEPLOY_SSH_KEY`, `FEED_DEPLOY_HOST`, `FEED_DEPLOY_KNOWN_HOSTS` | Put the signed files on fadenstack.com (today repository secrets) |
+
+The list and the desktop's indexes are signed in two jobs, so a problem with an index never stops the list's renewal.
+
+**Python packages** come from `publish/requirements.txt` with their hashes (`pip install --require-hashes`), in every job
+that holds a key or writes.
 
 **Files the owner adds by review:** `publish/keys/desktop-cosign.pub`, the public half of the desktop repository's cosign
 key (`COSIGN_PRIVATE_KEY` there). Without it the desktop's step refuses: its files are checked against it.
@@ -68,6 +76,13 @@ It exits non-zero on any check that fails; nothing is published then. The common
 - a version `apps.yaml` lists already;
 - a draft of the same tag;
 - a published release of the same tag with other files.
+
+**When a run stops halfway** (for whoever is on duty):
+- *The push to `main` was refused* (`main` moved since the job's checkout, say a heartbeat commit): the public release
+  exists, the list does not name it yet. Run the workflow again with the same inputs: the same `SHA256SUMS` goes on, and the
+  commit is made on the new `main`.
+- *The push went through, but starting the app list run failed*: a new run would stop at "listed already". Start
+  **App list** by hand (Actions, App list, Run workflow, `main`); it signs and publishes what `main` holds.
 
 **Adding an app** (Office, Chrome, Nextcloud):
 1. an option of the input `app`;

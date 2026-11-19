@@ -26,5 +26,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pip install pyyaml cryptography packaging pytest
+          pip install --require-hashes -r publish/requirements.txt
+          pip install pytest
           python -m pytest publish/tests -q

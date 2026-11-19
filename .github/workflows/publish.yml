@@ -116,11 +116,11 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Tools
+      - name: Tools, pinned with their hashes
         shell: bash
         run: |
           set -euo pipefail
-          pip install pyyaml cryptography packaging
+          pip install --require-hashes -r publish/requirements.txt
           echo "WORK=$RUNNER_TEMP/publish" >> "$GITHUB_ENV"
 
       # ---- the apps' own steps: each fetches and checks its prerelease and lays out WORK (publish/README.md) ----------

@@ -8,12 +8,16 @@
 # signed files are kept as the run's artifact, to be put there by hand. The desktop's indexes are signed with
 # DESKTOP_FEED_SIGNING_KEY (publish/desktop_index.py: ES256, a key the desktop app trusts), each valid 14 days like the
 # list, so this daily run renews them too. Only the indexes in this repository are signed, never what the server holds.
+#
+# Two jobs, so a problem with the desktop's indexes never stops the list's renewal; each key reaches only the step that
+# signs with it. The keys are secrets of the environment `feeds` (main only, no reviewer): a workflow run on another
+# branch gets none of them.
 name: App list
 
 on:
   push:
     branches: [main]
-    paths: [apps.yaml, "updates/**", publish/desktop_index.py, .github/workflows/app-list.yml]
+    paths: [apps.yaml, "updates/**", publish/desktop_index.py, publish/requirements.txt, .github/workflows/app-list.yml]
   # Every day: the list expires 14 days after it is signed (servers then warn that newer releases may be held
   # back from them), so it is signed anew daily even when nothing changed; the desktop's indexes likewise.
   schedule:
@@ -31,10 +35,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      APPS_FEED_SIGNING_KEY: ${{ secrets.APPS_FEED_SIGNING_KEY }}
-      DESKTOP_FEED_SIGNING_KEY: ${{ secrets.DESKTOP_FEED_SIGNING_KEY }}
-      FEED_DEPLOY_SSH_KEY: ${{ secrets.FEED_DEPLOY_SSH_KEY }}
+    environment: feeds
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -58,42 +59,23 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Tools, pinned with their hashes
+        shell: bash
+        run: pip install --require-hashes -r publish/requirements.txt
+
       - name: Build, sign and check the app list
         shell: bash
+        env:
+          APPS_FEED_SIGNING_KEY: ${{ secrets.APPS_FEED_SIGNING_KEY }}
         run: |
           set -euo pipefail
           if [ -z "$APPS_FEED_SIGNING_KEY" ]; then
             echo "::error::APPS_FEED_SIGNING_KEY is not set: no server would believe the list"
             exit 1
           fi
-          pip install pyyaml cryptography packaging
           python core/release/update_feed.py apps-build --source apps.yaml --out out
           python core/release/update_feed.py apps-sign out
           python core/release/update_feed.py apps-verify out
-
-      # The desktop's indexes, as the publish workflow committed them, signed anew: an index nobody renews expires
-      # after 14 days, and the setup's copies then stop updating (desktop-agent/34 PD14).
-      - name: Sign and check the desktop's indexes
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          indexes=(updates/v1/desktop/releases.*.json)
-          if [ "${#indexes[@]}" -eq 0 ]; then
-            echo "No desktop index yet"
-            exit 0
-          fi
-          if [ -z "$DESKTOP_FEED_SIGNING_KEY" ]; then
-            echo "::error::DESKTOP_FEED_SIGNING_KEY is not set: the desktop's index would expire"
-            exit 1
-          fi
-          mkdir -p out/desktop
-          cp "${indexes[@]}" out/desktop/
-          key="$RUNNER_TEMP/desktop-feed.key"
-          trap 'rm -f "$key"' EXIT
-          (umask 077 && printf '%s\n' "$DESKTOP_FEED_SIGNING_KEY" > "$key")
-          python publish/desktop_index.py sign --key-file "$key" out/desktop/releases.*.json
-          python publish/desktop_index.py verify out/desktop/releases.*.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -101,12 +83,19 @@ jobs:
           path: |
             out/apps.json
             out/apps.json.sig
-            out/desktop/
 
-      - name: Put it on fadenstack.com
-        if: env.FEED_DEPLOY_SSH_KEY != ''
+      - name: Is the deployment set up?
+        id: deploy
         shell: bash
         env:
+          FEED_DEPLOY_SSH_KEY: ${{ secrets.FEED_DEPLOY_SSH_KEY }}
+        run: echo "ready=$([ -n "$FEED_DEPLOY_SSH_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Put it on fadenstack.com
+        if: steps.deploy.outputs.ready == 'true'
+        shell: bash
+        env:
+          FEED_DEPLOY_SSH_KEY: ${{ secrets.FEED_DEPLOY_SSH_KEY }}
           FEED_DEPLOY_HOST: ${{ secrets.FEED_DEPLOY_HOST }}
           FEED_DEPLOY_KNOWN_HOSTS: ${{ secrets.FEED_DEPLOY_KNOWN_HOSTS }}
         run: |
@@ -119,15 +108,91 @@ jobs:
             out/apps.json out/apps.json.sig "$FEED_DEPLOY_HOST:v1/"
           curl -fsS https://fadenstack.com/updates/v1/apps.json -o live.json
           cmp live.json out/apps.json
-          # Each index with its .sig together, as above.
-          if [ -d out/desktop ]; then
-            rsync -e "ssh -i $HOME/.ssh/feed -o BatchMode=yes" --delay-updates --chmod=D755,F644 \
-              out/desktop/ "$FEED_DEPLOY_HOST:v1/desktop/"
-            for f in out/desktop/*; do
-              curl -fsS "https://fadenstack.com/updates/v1/desktop/$(basename "$f")" -o live-index
-              cmp live-index "$f"
-            done
+
+  # The desktop's indexes, as the publish workflow committed them, signed anew: an index nobody renews expires after
+  # 14 days, and the setup's copies then stop updating (desktop-agent/34 PD14). Its own job: whatever goes wrong here,
+  # the list above is renewed all the same.
+  desktop-indexes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: feeds
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Any index?
+        id: indexes
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found=(updates/v1/desktop/releases.*.json)
+          echo "count=${#found[@]}" >> "$GITHUB_OUTPUT"
+          echo "${#found[@]} desktop index(es)"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        if: steps.indexes.outputs.count != '0'
+        with:
+          python-version: "3.13"
+
+      - name: Tools, pinned with their hashes
+        if: steps.indexes.outputs.count != '0'
+        shell: bash
+        run: pip install --require-hashes -r publish/requirements.txt
+
+      - name: Sign and check the desktop's indexes
+        if: steps.indexes.outputs.count != '0'
+        shell: bash
+        env:
+          DESKTOP_FEED_SIGNING_KEY: ${{ secrets.DESKTOP_FEED_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DESKTOP_FEED_SIGNING_KEY" ]; then
+            echo "::error::DESKTOP_FEED_SIGNING_KEY is not set: the desktop's index would expire"
+            exit 1
           fi
+          mkdir -p out/desktop
+          cp updates/v1/desktop/releases.*.json out/desktop/
+          key="$RUNNER_TEMP/desktop-feed.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$DESKTOP_FEED_SIGNING_KEY" > "$key")
+          python publish/desktop_index.py sign --key-file "$key" out/desktop/releases.*.json
+          python publish/desktop_index.py verify out/desktop/releases.*.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.indexes.outputs.count != '0'
+        with:
+          name: desktop-indexes
+          path: out/desktop/
+
+      - name: Is the deployment set up?
+        id: deploy
+        if: steps.indexes.outputs.count != '0'
+        shell: bash
+        env:
+          FEED_DEPLOY_SSH_KEY: ${{ secrets.FEED_DEPLOY_SSH_KEY }}
+        run: echo "ready=$([ -n "$FEED_DEPLOY_SSH_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Put them on fadenstack.com
+        if: steps.deploy.outputs.ready == 'true'
+        shell: bash
+        env:
+          FEED_DEPLOY_SSH_KEY: ${{ secrets.FEED_DEPLOY_SSH_KEY }}
+          FEED_DEPLOY_HOST: ${{ secrets.FEED_DEPLOY_HOST }}
+          FEED_DEPLOY_KNOWN_HOSTS: ${{ secrets.FEED_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$FEED_DEPLOY_SSH_KEY" > ~/.ssh/feed && chmod 600 ~/.ssh/feed
+          printf '%s\n' "$FEED_DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Each index with its .sig together (--delay-updates), as for the list.
+          rsync -e "ssh -i $HOME/.ssh/feed -o BatchMode=yes" --delay-updates --chmod=D755,F644 \
+            out/desktop/ "$FEED_DEPLOY_HOST:v1/desktop/"
+          for f in out/desktop/*; do
+            curl -fsS "https://fadenstack.com/updates/v1/desktop/$(basename "$f")" -o live-index
+            cmp live-index "$f"
+          done
 
   heartbeat:
     # GitHub switches a public repository's scheduled workflows off after 60 days without activity; the daily
