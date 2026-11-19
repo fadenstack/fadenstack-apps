@@ -1,3 +1,24 @@
 # The Fadenstack apps and their releases, published signed as https://fadenstack.com/updates/v1/apps.json.
+# An app's own fields (names, page, reports_as) change by review here; its releases are added by the publish workflow
+# (.github/workflows/publish.yml) after the owner's approval, never by hand. publish/README.md has the steps.
+# reports_as: the names an app gives a server when it signs in; servers match their devices to the app by them.
+# Only these comment lines at the top stay when the workflow writes the file.
 
-apps: []
+apps:
+- id: desktop
+  name:
+    en: "Desktop agent"
+    de: "Desktop-Agent"
+    fr: "Agent de bureau"
+    es: "Agente de escritorio"
+    zh: "桌面代理"
+  description:
+    en: "An AI teammate on your desktop: it reads what you share, points the way and hands work to Word, Excel and PowerPoint, asking before every change."
+    de: "Ein KI-Teammitglied auf Ihrem Desktop: Es liest, was Sie teilen, zeigt den Weg und übergibt Arbeit an Word, Excel und PowerPoint – und fragt vor jeder Änderung."
+    fr: "Un coéquipier IA sur votre bureau : il lit ce que vous partagez, montre le chemin et confie du travail à Word, Excel et PowerPoint, et demande d’abord."
+    es: "Un compañero de IA en su escritorio: lee lo que comparte, le indica el camino y pasa trabajo a Word, Excel y PowerPoint, preguntando antes de cada cambio."
+    zh: "您桌面上的 AI 队友：它读取您共享的内容，指明操作位置，并把工作交给 Word、Excel 和 PowerPoint，每次更改前都会征求同意。"
+  page: https://fadenstack.com/agents/desktop/
+  reports_as:
+  - Fadenstack desktop agent
+  releases: []

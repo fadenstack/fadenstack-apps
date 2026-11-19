@@ -1,0 +1,227 @@
+# Publish an agent release (fadenstack-dev sdk/51 agent-release-readiness-2026-11-19 §6: the owner's decisions of 19 Nov).
+#
+# Each app's own repository builds, tests and signs on its tag into a private prerelease. Nothing of it reaches users
+# until this workflow runs and the owner approves it:
+#   check    no secrets: the app, the tag, and that the run is from main;
+#   publish  in the environment `publish` (the owner its only required reviewer, deployments from main only, no admin
+#            bypass): it waits for the owner's Approve, and only then gets the environment's secrets. The app's own step
+#            fetches and checks the private prerelease with a read-only token and lays out what is published
+#            (publish/README.md has the contract); then, for every app alike: the public release <app>-v<version> here,
+#            the app's release in apps.yaml (checked with Fadenstack's builder), the commit to main, and the app list run,
+#            which signs apps.json and the desktop's index and puts them on fadenstack.com (app-list.yml).
+# A rehearsal (the input `rehearsal`, on by default) goes as far as users would see it and no further: the public release
+# stays a draft, nothing is committed and the app list run is not started; the run's artifact holds what would change.
+#
+# Adding an app: an option of the input `app`, its pattern in "The app, the tag and the branch", a step "<app>: fetch
+# and check" with its own secrets only, and publish/<app>.py.
+name: Publish an agent release
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The app
+        type: choice
+        options: [desktop]
+      tag:
+        description: "The private prerelease's tag: <app>-v<version> (desktop-v0.1.0-preview.1)"
+        type: string
+        required: true
+      summary:
+        description: One line in English for the app list (empty for the app's own)
+        type: string
+        required: false
+        default: ""
+      severity:
+        description: For the app list
+        type: choice
+        options: [normal, security, critical]
+        default: normal
+      rehearsal:
+        description: "Rehearsal: a draft release, nothing committed, nothing on fadenstack.com"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: The app, the tag and the branch
+        id: check
+        shell: bash
+        env:
+          APP: ${{ inputs.app }}
+          TAG: ${{ inputs.tag }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::Run it from main only (this run: $REF)"
+            exit 1
+          fi
+          # Each app's versions, so nothing else reaches a shell, a URL or a tag name.
+          case "$APP" in
+            desktop) re='^desktop-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-preview\.(0|[1-9][0-9]*))?$' ;;
+            *) echo "::error::Unknown app: $APP"; exit 1 ;;
+          esac
+          if ! [[ "$TAG" =~ $re ]]; then
+            echo "::error::The tag is not a $APP release tag: $TAG"
+            exit 1
+          fi
+          echo "version=${TAG#"$APP-v"}" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: publish
+    permissions:
+      contents: write # the release here and the commit to main
+      actions: write # starts the app list run
+    env:
+      APP: ${{ inputs.app }}
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ needs.check.outputs.version }}
+      REHEARSAL: ${{ inputs.rehearsal }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          persist-credentials: false
+
+      # Fadenstack's builder at a fixed commit (as in app-list.yml): the list is checked as servers read it.
+      - name: Fadenstack's builder
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: fadenstack/fadenstack
+          ref: c4d707f92c0fcb7221504c503845f768988a79b9
+          path: core
+          persist-credentials: false
+          sparse-checkout: |
+            release
+            cli/src/faden_cli/core
+            backend/faden_backend/web/api/install
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip install pyyaml cryptography packaging
+          echo "WORK=$RUNNER_TEMP/publish" >> "$GITHUB_ENV"
+
+      # ---- the apps' own steps: each fetches and checks its prerelease and lays out WORK (publish/README.md) ----------
+
+      - name: Install cosign
+        if: ${{ inputs.app == 'desktop' }}
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+
+      - name: "desktop: fetch and check"
+        if: ${{ inputs.app == 'desktop' }}
+        shell: bash
+        env:
+          # Read only: contents of fadenstack/faden-agent-desktop (its prereleases and CHANGELOG.md).
+          GH_TOKEN: ${{ secrets.APP_RELEASES_READ_TOKEN }}
+          SUMMARY: ${{ inputs.summary }}
+          SEVERITY: ${{ inputs.severity }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::APP_RELEASES_READ_TOKEN is not set in the environment publish"
+            exit 1
+          fi
+          python publish/desktop.py --tag "$TAG" --work "$WORK" --summary "$SUMMARY" --severity "$SEVERITY"
+
+      # ---- every app alike -----------------------------------------------------------------------------------------
+
+      - name: The app's release in apps.yaml, checked as servers read it
+        shell: bash
+        run: |
+          set -euo pipefail
+          python publish/app_entry.py --apps apps.yaml --app "$APP" --entry "$WORK/entry.json"
+          python core/release/update_feed.py apps-build --source apps.yaml --out "$WORK/list"
+          # What the app's step gives this repository: only below updates/v1/<app>/.
+          if [ -d "$WORK/repo" ]; then
+            (cd "$WORK/repo" && find . -type f) | while IFS= read -r f; do
+              case "${f#./}" in
+                "updates/v1/$APP/"*) ;;
+                *) echo "::error::The app's step may give files below updates/v1/$APP/ only: ${f#./}"; exit 1 ;;
+              esac
+            done
+            cp -R "$WORK/repo/." .
+          fi
+          git add apps.yaml
+          if [ -d updates ]; then git add -A updates; fi
+          git diff --cached --stat
+          git diff --cached > "$WORK/repository.diff"
+
+      - name: The public release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="$(python -c "import yaml,sys; a=next(x for x in yaml.safe_load(open('apps.yaml'))['apps'] if x['id']==sys.argv[1]); print(a['name']['en'])" "$APP") $VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft > "$WORK/existing" 2>/dev/null; then
+            if [ "$(cat "$WORK/existing")" = true ]; then
+              echo "::error::A draft $TAG is here already (an earlier rehearsal?): delete it first"
+              exit 1
+            fi
+            # A run that failed after the release was made: the same files may go on, never others.
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output "$WORK/published-sums"
+            if ! cmp -s "$WORK/published-sums" "$WORK/files/SHA256SUMS"; then
+              echo "::error::$TAG is published here with other files: a published release is never replaced"
+              exit 1
+            fi
+            echo "::notice::$TAG is published here with these files already; going on"
+          else
+            args=(--title "$title" --notes-file "$WORK/notes.md" --target main)
+            if [ "$REHEARSAL" = true ]; then args+=(--draft); fi
+            case "$VERSION" in *-*) args+=(--prerelease) ;; esac
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${args[@]}" "$WORK"/files/*
+          fi
+
+      - name: Commit to main and start the app list run
+        if: ${{ !inputs.rehearsal }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish $APP $VERSION" -m "Approved in the publish environment: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # The token only for this push (persist-credentials is off).
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth" push origin HEAD:main
+          # A push with the job's token starts no workflow, so the app list run is started here. It signs apps.json and
+          # the desktop's indexes and puts them on fadenstack.com, in turn with the daily run.
+          gh workflow run app-list.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "::notice::Published $APP $VERSION; the app list run puts it on fadenstack.com"
+
+      - name: What changed
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: publish-${{ inputs.app }}-${{ needs.check.outputs.version }}
+          path: |
+            ${{ runner.temp }}/publish/entry.json
+            ${{ runner.temp }}/publish/notes.md
+            ${{ runner.temp }}/publish/repository.diff
+            ${{ runner.temp }}/publish/list/apps.json
+          if-no-files-found: ignore
