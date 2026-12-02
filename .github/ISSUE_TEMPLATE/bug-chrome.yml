@@ -1,0 +1,81 @@
+name: Problem in the Chrome extension
+description: Something in the Fadenstack extension for Chrome does not work as described.
+title: "Chrome: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public: everyone can read them.** Do not include personal data, chat contents, text from
+        documents or web pages you work with, real file or customer names, keys, tokens, passwords or your server's
+        address, and no screenshots that show any of these. Don't paste logs; if we need one, we ask you to check it
+        and send it by e-mail.
+
+        **A security vulnerability never goes into an issue.** E-mail security@fadenstack.com or use this
+        repository's Security tab, "Report a vulnerability".
+
+        Issues are not a help desk and have no response time. For help: https://fadenstack.com/support/
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: In the panel's About, or chrome://extensions under Fadenstack.
+      placeholder: e.g. 0.3.1
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome version
+      description: The first line of chrome://version.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: e.g. Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How the extension was connected
+      options:
+        - With my organisation's Fadenstack server
+        - With my own AI, without a server
+        - Not connected yet (setup)
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Fadenstack server version, if you use one
+      description: The version only, from the console's About. Not the server's address.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Describe it without the content of your chats or documents.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce it
+      placeholder: "1. …\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed personal data, chat contents, document text, keys, tokens and server addresses from everything above, screenshots included.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true

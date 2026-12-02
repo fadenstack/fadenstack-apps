@@ -5,7 +5,7 @@ The released builds of the Fadenstack apps: the clients people use with their or
 | App | What it is | Where it runs |
 |---|---|---|
 | Desktop agent | An assistant on your computer | Windows, Linux |
-| Office add-ins | Assistants in Word, Excel, PowerPoint and Outlook | Windows, Microsoft Office |
+| Office add-ins | Assistants in Word, Excel, PowerPoint and classic Outlook | Windows, Microsoft Office |
 | Nextcloud app | An assistant in Nextcloud | Nextcloud 31 to 35 |
 | Chrome extension | An assistant in the browser | Chrome, through the Chrome Web Store |
 
@@ -38,6 +38,11 @@ Once a day, a Fadenstack server reads a signed list of these releases from faden
 for every server, and nothing about the server or its apps is sent. The server compares the list with the app versions
 in use and tells its administrators. They decide which apps their people are offered.
 
+## Reporting a problem
+
+To report a problem in the Chrome extension, the Office add-ins or the desktop agent, open an issue here. The Nextcloud
+app has its own repository.
+
 ## Security
 
-To report a vulnerability, see [fadenstack.com/security](https://fadenstack.com/security/).
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
