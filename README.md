@@ -4,7 +4,7 @@ The released builds of the Fadenstack apps: the clients people use with their or
 
 | App | What it is | Where it runs |
 |---|---|---|
-| Desktop agent | An assistant on your computer | Windows, Linux |
+| Desktop agent | An assistant on your computer | Windows |
 | Office add-ins | Assistants in Word, Excel, PowerPoint and classic Outlook | Windows, Microsoft Office |
 | Nextcloud app | An assistant in Nextcloud | Nextcloud 31 to 35 |
 | Chrome extension | An assistant in the browser | Chrome, through the Chrome Web Store |
