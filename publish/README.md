@@ -55,8 +55,10 @@ The list and the desktop's indexes are signed in two jobs, so a problem with an 
 **Python packages** come from `publish/requirements.txt` with their hashes (`pip install --require-hashes`), in every job
 that holds a key or writes.
 
-**Files the owner adds by review:** `publish/keys/desktop-cosign.pub`, the public half of the desktop repository's cosign
-key (`COSIGN_PRIVATE_KEY` there). Without it the desktop's step refuses: its files are checked against it.
+**Files the owner adds by review:** `publish/keys/agents-cosign.pub`, the public half of the apps' cosign key pair: one
+pair for Chrome, Office and the desktop (`COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` in each app's repository), the same
+file as core's `keys/agents-cosign.pub` and <https://fadenstack.com/security/agents-cosign.pub>. Without it the desktop's
+step refuses: its files are checked against it, and the public release's notes give its SHA-256.
 
 **Settings:** pushes to `main` by `github-actions[bot]` allowed (the daily heartbeat needs them already).
 
@@ -96,8 +98,8 @@ It exits non-zero on any check that fails; nothing is published then. The common
 `publish/desktop.py` checks the prerelease of `fadenstack/faden-agent-desktop`:
 - it is a published prerelease of the tag, without symbols or a name map;
 - every file in `SHA256SUMS` matches;
-- the setup, the zip and the full package each verify with cosign (the desktop's key, no transparency log: the repository
-  is private);
+- the setup, the zip and the full package each verify with cosign (the apps' key, no transparency log: the repository is
+  private); the public release's notes tell people how to check a file the same way;
 - the index `releases.<channel>-win-x64.json` carries the tag run's signature with a key the app trusts, and every package
   it names for the version is there with its size and SHA-256.
 

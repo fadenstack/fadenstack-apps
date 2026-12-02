@@ -8,8 +8,8 @@ the private prerelease the desktop's release.yml made on the tag, checks it and 
   - the prerelease is a published prerelease of that tag (not a draft), and it holds nothing private (no symbols);
   - SHA256SUMS: every file it names is there and matches;
   - the setup, the portable zip and the full package carry the supply chain's cosign bundle (<file>.sigstore.json),
-    signed with the desktop repository's key (publish/keys/desktop-cosign.pub; no transparency log: the repository is
-    private);
+    signed with the apps' cosign key pair, one for Chrome, Office and the desktop (publish/keys/agents-cosign.pub, the
+    public key https://fadenstack.com/security/agents-cosign.pub; no transparency log: the repository is private);
   - the index releases.<channel>-win-x64.json: its .sig from the tag's run is the app's key's and the index unchanged
     (an expired statement still counts here: the app list job signs it anew), its channel is the version's, and every
     package it names for this version is in the release with that size and SHA-256.
@@ -41,7 +41,11 @@ import desktop_index  # noqa: E402
 SOURCE_REPO = "fadenstack/faden-agent-desktop"
 PUBLIC_DOWNLOADS = "https://github.com/fadenstack/fadenstack-apps/releases/download/"
 PUBLIC_RELEASE = "https://github.com/fadenstack/fadenstack-apps/releases/tag/"
-COSIGN_KEY = Path(__file__).resolve().parent / "keys" / "desktop-cosign.pub"
+COSIGN_KEY = Path(__file__).resolve().parent / "keys" / "agents-cosign.pub"
+#: The same public key where people get it (core's keys/agents-cosign.pub; the page's section #signing-key): the release
+#: notes name it, with its SHA-256, in the command that checks a file.
+SIGNING_KEY_URL = "https://fadenstack.com/security/agents-cosign.pub"
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 RUNTIME = "win-x64"
 PLATFORM = "windows-x64"
 
@@ -146,13 +150,13 @@ def check_index(src: Path, version: str, sums: dict[str, str], now: datetime) ->
 
 
 def run_cosign(key: Path, bundle: Path, file: Path) -> None:
-    """cosign verify-blob with the desktop repository's key and the supply chain's bundle (no transparency log)."""
+    """cosign verify-blob with the apps' public key and the supply chain's bundle (no transparency log)."""
     result = subprocess.run(
         ["cosign", "verify-blob", "--key", str(key), "--bundle", str(bundle), "--insecure-ignore-tlog=true", str(file)],
         capture_output=True, text=True, check=False,
     )
     if result.returncode != 0:
-        raise StepProblem(f"{file.name}: cosign did not verify it with the desktop key: {result.stderr.strip()[-400:]}")
+        raise StepProblem(f"{file.name}: cosign did not verify it with the apps' key: {result.stderr.strip()[-400:]}")
 
 
 def check_signatures(src: Path, version: str, verify_blob: Callable[[Path, Path], None]) -> None:
@@ -183,8 +187,11 @@ def changelog_section(changelog: str, version: str) -> str:
 
 
 def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, severity: str, today: str, now: datetime,
-           verify_blob: Callable[[Path, Path], None], changelog: str = "") -> dict:
-    """Checks the downloaded prerelease in *src* and writes files/, repo/, entry.json and notes.md into *work*."""
+           verify_blob: Callable[[Path, Path], None], key_sha256: str, changelog: str = "") -> dict:
+    """Checks the downloaded prerelease in *src* and writes files/, repo/, entry.json and notes.md into *work*;
+    *key_sha256* is the SHA-256 of the cosign public key the files were checked with, for the notes."""
+    if not _SHA256.fullmatch(key_sha256):
+        raise ValueError("key_sha256 is not a SHA-256 in lower-case hex")
     if not _VERSION.fullmatch(version) or tag != f"desktop-v{version}":
         raise StepProblem(f"{tag} is not desktop-v<x.y.z> or desktop-v<x.y.z>-preview.<n>, the versions the desktop's "
                           "channels and core's app list (PEP 440) read")
@@ -225,7 +232,11 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
         notes += [section, ""]
     notes += [
         "Check a download against SHA256SUMS: in PowerShell, `Get-FileHash <file>`. The setup, the zip and the full "
-        "package are signed with cosign (`<file>.sigstore.json`); the SBOMs and the vulnerability report are beside them.",
+        "package are signed with cosign (`<file>.sigstore.json`) with Fadenstack's public key, "
+        f"{SIGNING_KEY_URL} (SHA-256 `{key_sha256}`). Check a file with "
+        f"`cosign verify-blob --key {SIGNING_KEY_URL} --bundle <file>.sigstore.json --insecure-ignore-tlog=true <file>`: "
+        "it says `Verified OK`. The signatures are not in Sigstore's public log, hence `--insecure-ignore-tlog=true`. "
+        "The SBOMs and the vulnerability report are beside them.",
         "",
         "Download page: https://fadenstack.com/agents/desktop/",
     ]
@@ -265,13 +276,14 @@ def _main(argv: list[str]) -> int:
         if not _VERSION.fullmatch(version) or args.tag != f"desktop-v{version}":
             raise StepProblem(f"{args.tag} is not desktop-v<x.y.z> or desktop-v<x.y.z>-preview.<n>")
         if not COSIGN_KEY.is_file():
-            raise StepProblem(f"{COSIGN_KEY.name} is missing: the desktop's cosign public key (the owner's key pair)")
+            raise StepProblem(f"{COSIGN_KEY.name} is missing: the apps' cosign public key (the owner's key pair)")
         if args.work.exists() and any(args.work.iterdir()):
             raise StepProblem(f"{args.work} is not empty")
         changelog = fetch(args.tag, args.work / "src")
         entry = layout(args.work / "src", args.work, args.tag, version, summary=args.summary, severity=args.severity,
                        today=now.date().isoformat(), now=now, changelog=changelog,
-                       verify_blob=lambda bundle, file: run_cosign(COSIGN_KEY, bundle, file))
+                       verify_blob=lambda bundle, file: run_cosign(COSIGN_KEY, bundle, file),
+                       key_sha256=hashlib.sha256(COSIGN_KEY.read_bytes()).hexdigest())
     except (StepProblem, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

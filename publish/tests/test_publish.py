@@ -22,6 +22,7 @@ import desktop_index  # noqa: E402
 NOW = datetime(2026, 12, 1, 9, 0, 0, tzinfo=UTC)
 VERSION = "0.0.1-preview.1"  # the rehearsal's: below every real release
 TAG = f"desktop-v{VERSION}"
+KEY_SHA256 = hashlib.sha256(b"a test cosign public key").hexdigest()
 
 
 @pytest.fixture
@@ -157,7 +158,8 @@ def prerelease(folder: Path, key: ec.EllipticCurvePrivateKey, *, extra: dict[str
 def run_layout(src: Path, work: Path, verified: list[str] | None = None, **kwargs) -> dict:
     seen = verified if verified is not None else []
     return desktop.layout(src, work, TAG, VERSION, summary=kwargs.pop("summary", ""), severity="normal",
-                          today="2026-12-01", now=NOW, verify_blob=lambda bundle, file: seen.append(file.name), **kwargs)
+                          today="2026-12-01", now=NOW, verify_blob=lambda bundle, file: seen.append(file.name),
+                          key_sha256=kwargs.pop("key_sha256", KEY_SHA256), **kwargs)
 
 
 def test_a_good_prerelease_is_laid_out_for_the_public_release_the_repo_and_the_app_list(tmp_path, key):
@@ -181,6 +183,10 @@ def test_a_good_prerelease_is_laid_out_for_the_public_release_the_repo_and_the_a
     assert json.loads((tmp_path / "work" / "entry.json").read_text(encoding="utf-8")) == entry
     notes = (tmp_path / "work" / "notes.md").read_text(encoding="utf-8")
     assert "- The rehearsal." in notes and "Older" not in notes
+    # next to the checksums: the public key, its SHA-256 and the command that checks a file with it
+    assert "SHA256SUMS" in notes and f"(SHA-256 `{KEY_SHA256}`)" in notes
+    assert ("cosign verify-blob --key https://fadenstack.com/security/agents-cosign.pub --bundle <file>.sigstore.json "
+            "--insecure-ignore-tlog=true <file>") in notes
 
 
 def test_the_entry_passes_core_s_rules_for_files(tmp_path, key):
@@ -232,7 +238,7 @@ def test_a_prerelease_that_is_not_right_is_refused(tmp_path, key, change, proble
 def test_a_version_core_s_app_list_cannot_read_or_another_pre_release_is_refused(tmp_path, version):
     with pytest.raises(desktop.StepProblem, match="PEP 440|only that"):
         desktop.layout(tmp_path, tmp_path / "work", f"desktop-v{version}", version, summary="", severity="normal",
-                       today="2026-12-01", now=NOW, verify_blob=lambda bundle, file: None)
+                       today="2026-12-01", now=NOW, verify_blob=lambda bundle, file: None, key_sha256=KEY_SHA256)
 
 
 def test_a_failing_cosign_check_stops_the_step(tmp_path, key):
@@ -243,5 +249,12 @@ def test_a_failing_cosign_check_stops_the_step(tmp_path, key):
 
     with pytest.raises(desktop.StepProblem, match="cosign did not verify"):
         desktop.layout(src, tmp_path / "work", TAG, VERSION, summary="", severity="normal", today="2026-12-01", now=NOW,
-                       verify_blob=refuse)
+                       verify_blob=refuse, key_sha256=KEY_SHA256)
     assert not (tmp_path / "work" / "files").exists()  # nothing laid out
+
+
+@pytest.mark.parametrize("key_sha256", ["", "abc", KEY_SHA256.upper(), KEY_SHA256 + "0"])
+def test_the_notes_never_name_a_key_hash_that_is_not_one(tmp_path, key, key_sha256):
+    with pytest.raises(ValueError, match="key_sha256"):
+        run_layout(prerelease(tmp_path / "src", key), tmp_path / "work", key_sha256=key_sha256)
+    assert not (tmp_path / "work" / "files").exists()
