@@ -187,6 +187,10 @@ def test_a_good_prerelease_is_laid_out_for_the_public_release_the_repo_and_the_a
     assert "SHA256SUMS" in notes and f"(SHA-256 `{KEY_SHA256}`)" in notes
     assert ("cosign verify-blob --key https://fadenstack.com/security/agents-cosign.pub --bundle <file>.sigstore.json "
             "--insecure-ignore-tlog=true <file>") in notes
+    # the notes end with where to report a vulnerability and where to get help
+    assert notes.rstrip("\n").endswith(
+        "To report a vulnerability: security@fadenstack.com, or this repository's Security tab; never in a public issue. "
+        "Help: https://fadenstack.com/support/ (German: https://fadenstack.com/de/support/).")
 
 
 def test_the_entry_passes_core_s_rules_for_files(tmp_path, key):

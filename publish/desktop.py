@@ -239,6 +239,10 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
         "The SBOMs and the vulnerability report are beside them.",
         "",
         "Download page: https://fadenstack.com/agents/desktop/",
+        "",
+        # Every release's notes end with where to report a vulnerability and where to get help (Compliance, 5 Dec 2026).
+        "To report a vulnerability: security@fadenstack.com, or this repository's Security tab; never in a public issue. "
+        "Help: https://fadenstack.com/support/ (German: https://fadenstack.com/de/support/).",
     ]
     (work / "notes.md").write_text("\n".join(notes) + "\n", encoding="utf-8", newline="\n")
     return entry
