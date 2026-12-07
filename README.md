@@ -23,7 +23,9 @@ The easiest way is your organisation's Fadenstack server: if an administrator of
 page links to its download and shows how to connect it. You can also download a release here.
 
 Each app has its own releases, tagged `desktop-v…`, `office-v…`, `nextcloud-v…` and `chrome-v…`. Pre-releases are
-marked as such. A release contains the app's files, `SHA256SUMS` and a software bill of materials (CycloneDX).
+marked as such. A release contains the app's files, `SHA256SUMS` and a software bill of materials (CycloneDX). The
+Chrome extension comes from the Chrome Web Store; its releases here hold the release notes and the agent's recommended
+definition.
 
 ### Checking a download
 
