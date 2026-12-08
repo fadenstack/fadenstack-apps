@@ -13,8 +13,8 @@ More about each app: [fadenstack.com/agents](https://fadenstack.com/agents/).
 
 The apps are free to use. This repository contains no source code.
 
-- The Office add-ins and the Chrome extension are not open source. Their terms of use are published with their
-  first releases.
+- The desktop agent, the Office add-ins and the Chrome extension are not open source. Their licence agreements:
+  https://fadenstack.com/legal/
 - The Nextcloud app is open source under AGPL-3.0-or-later. Its source code is published with its first release.
 
 ## Getting an app
@@ -23,7 +23,7 @@ The easiest way is your organisation's Fadenstack server: if an administrator of
 page links to its download and shows how to connect it. You can also download a release here.
 
 Each app has its own releases, tagged `desktop-v…`, `office-v…`, `nextcloud-v…` and `chrome-v…`. Pre-releases are
-marked as such. A release contains the app's files, `SHA256SUMS` and a software bill of materials (CycloneDX). The
+marked as such. A release contains the app's files and `SHA256SUMS`. The
 Chrome extension comes from the Chrome Web Store; its releases here hold the release notes and the agent's recommended
 definition.
 
