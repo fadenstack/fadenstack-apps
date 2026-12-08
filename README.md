@@ -1,6 +1,7 @@
 # Fadenstack apps
 
-The released builds of the Fadenstack apps: the clients people use with their organisation's Fadenstack server.
+The released builds of the Fadenstack apps: the clients people use with their organisation's Fadenstack server or an
+AI service of their own.
 
 | App | What it is | Where it runs |
 |---|---|---|
@@ -22,14 +23,14 @@ The apps are free to use. This repository contains no source code.
 The easiest way is your organisation's Fadenstack server: if an administrator offers an app, the server's **Apps**
 page links to its download and shows how to connect it. You can also download a release here.
 
-Each app has its own releases, tagged `desktop-v…`, `office-v…`, `nextcloud-v…` and `chrome-v…`. Pre-releases are
-marked as such. A release contains the app's files and `SHA256SUMS`. The
+Each app has its own releases, tagged `desktop-v…`, `office-v…` and `chrome-v…`. Pre-releases are marked as such. A
+release contains the app's files and their SHA-256 checksums: `SHA256SUMS`, or a `.sha256` file beside each file. The
 Chrome extension comes from the Chrome Web Store; its releases here hold the release notes and the agent's recommended
-definition.
+definition. The Nextcloud app comes from the Nextcloud App Store.
 
 ### Checking a download
 
-Compare the file's SHA-256 with its line in the release's `SHA256SUMS`:
+Compare the file's SHA-256 with its line in the release's `SHA256SUMS`, or with its `.sha256` file:
 
 ```sh
 sha256sum <file>                        # Linux
