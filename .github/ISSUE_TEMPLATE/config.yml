@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (never in an issue)
+    url: https://fadenstack.com/security/
+    about: E-mail security@fadenstack.com, or use this repository's Security tab, "Report a vulnerability". Issues are public.
+  - name: Fadenstack Agent for Nextcloud
+    url: https://github.com/fadenstack/faden-agent-nextcloud/issues
+    about: The Nextcloud app has its own repository. Report its problems there.
+  - name: Help and support, and problems with the Fadenstack server
+    url: https://fadenstack.com/support/
+    about: Questions about using an app, problems with the server, and how to reach us. Issues are not a help desk.
