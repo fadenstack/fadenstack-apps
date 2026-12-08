@@ -186,6 +186,20 @@ def changelog_section(changelog: str, version: str) -> str:
     return ""
 
 
+#: The closing paragraph the desktop's release rule gives a CHANGELOG section: "Report a vulnerability to
+#: security@fadenstack.com, never in a public issue. Help: ...".
+_CLOSING = re.compile(r"(To report|Report) a vulnerability\b[^\n]*security@fadenstack\.com", re.IGNORECASE)
+
+
+def without_closing(section: str) -> str:
+    """*section* without its last paragraph when that says where to report a vulnerability: the notes end with their
+    own such paragraph (layout), so a section that ends so does not say it twice."""
+    breaks = list(re.finditer(r"\n[ \t]*\n", section))
+    if breaks and _CLOSING.match(section[breaks[-1].end():].strip()):
+        return section[:breaks[-1].start()].rstrip()
+    return section
+
+
 def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, severity: str, today: str, now: datetime,
            verify_blob: Callable[[Path, Path], None], key_sha256: str, changelog: str = "") -> dict:
     """Checks the downloaded prerelease in *src* and writes files/, repo/, entry.json and notes.md into *work*;
@@ -226,7 +240,7 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
         "files": [file_entry(setup_name(version), "setup"), file_entry(zip_name(version), "portable")],
     }
     (work / "entry.json").write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8", newline="\n")
-    section = changelog_section(changelog, version)
+    section = without_closing(changelog_section(changelog, version))
     notes = [f"Fadenstack desktop agent {version} for Windows.", ""]
     if section:
         notes += [section, ""]

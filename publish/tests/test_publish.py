@@ -193,6 +193,28 @@ def test_a_good_prerelease_is_laid_out_for_the_public_release_the_repo_and_the_a
         "Help: https://fadenstack.com/support/ (German: https://fadenstack.com/de/support/).")
 
 
+def test_a_section_that_ends_with_where_to_report_a_vulnerability_does_not_say_it_twice(tmp_path, key):
+    changelog = (f"## {VERSION}\n\n- The rehearsal.\n\n### Known limitations\n\n- Write to security@fadenstack.com.\n\n"
+                 "Report a vulnerability to security@fadenstack.com, never in a public issue. Help: "
+                 "<https://fadenstack.com/support/>\n(German: <https://fadenstack.com/de/support/>).\n\n## 0.0.9\n")
+
+    run_layout(prerelease(tmp_path / "src", key), tmp_path / "work", changelog=changelog)
+
+    notes = (tmp_path / "work" / "notes.md").read_text(encoding="utf-8")
+    assert "Report a vulnerability to" not in notes and "(German: <https" not in notes
+    # the rest of the section stays, a list item that names the address too
+    assert "- The rehearsal." in notes and "- Write to security@fadenstack.com." in notes
+    assert notes.count("To report a vulnerability") == 1
+    assert notes.rstrip("\n").endswith("(German: https://fadenstack.com/de/support/).")
+
+
+def test_a_section_whose_last_paragraph_only_names_the_address_keeps_it():
+    section = "- The rehearsal.\n\n### Known limitations\n\n- Write to security@fadenstack.com."
+    assert desktop.without_closing(section) == section
+    assert desktop.without_closing("Report a vulnerability to security@fadenstack.com.") == \
+        "Report a vulnerability to security@fadenstack.com."
+
+
 def test_the_entry_passes_core_s_rules_for_files(tmp_path, key):
     entry = run_layout(prerelease(tmp_path / "src", key), tmp_path / "work", summary="  The   first preview. ")
 
