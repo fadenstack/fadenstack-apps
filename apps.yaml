@@ -96,6 +96,8 @@ apps:
     en: An assistant in Chrome's side panel that reads the page you are on, with your permission per site.
     de: Ein Assistent in der Seitenleiste von Chrome, der die geöffnete Seite liest, mit Ihrer Erlaubnis je Website.
   page: https://fadenstack.com/agents/chrome/
+  store: https://chromewebstore.google.com/detail/fadenstack/holegidehffeljgebldkojckbmjibgnc
+  store_id: holegidehffeljgebldkojckbmjibgnc
   reports_as: [Chrome extension]
   connect: chrome
   agents:
@@ -103,4 +105,16 @@ apps:
   series:
     - series: "0.3"
       supported_until: 2027-12-08
-  releases: []
+  releases:
+    - version: "0.3.2"
+      channel: stable
+      date: 2026-12-08
+      severity: security
+      summary:
+        en: "Fixes a security issue in the 0.3.1 from the Chrome Web Store: where an organisation requires the AI mark, a text the agent cannot mark is no longer placed unmarked (SDK 0.3.2)."
+        de: "Behebt ein Sicherheitsproblem der 0.3.1 aus dem Chrome Web Store: Wo eine Organisation die KI-Kennzeichnung verlangt, wird ein Text, den der Agent nicht kennzeichnen kann, nicht mehr ungekennzeichnet eingefügt (SDK 0.3.2)."
+        fr: "Corrige un problème de sécurité de la version 0.3.1 du Chrome Web Store : lorsqu'une organisation exige le marquage IA, un texte que l'agent ne peut pas marquer n'est plus inséré sans marquage (SDK 0.3.2)."
+        es: "Corrige un problema de seguridad de la versión 0.3.1 de Chrome Web Store: cuando una organización exige la marca de IA, un texto que el agente no puede marcar ya no se inserta sin marca (SDK 0.3.2)."
+        zh-Hans: "修复 Chrome 网上应用店中 0.3.1 版的一个安全问题：在组织要求 AI 标记时，代理无法标记的文本不再以无标记方式插入（SDK 0.3.2）。"
+      notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/chrome-v0.3.2
+      files: []
