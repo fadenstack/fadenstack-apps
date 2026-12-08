@@ -186,8 +186,9 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$FEED_DEPLOY_SSH_KEY" > ~/.ssh/feed && chmod 600 ~/.ssh/feed
           printf '%s\n' "$FEED_DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # Each index with its .sig together (--delay-updates), as for the list.
-          rsync -e "ssh -i $HOME/.ssh/feed -o BatchMode=yes" --delay-updates --chmod=D755,F644 \
+          # Each index with its .sig together (--delay-updates), as for the list. -r: the source is a folder (without
+          # it rsync skips it and copies nothing, as on 8 Dec 2026).
+          rsync -r -e "ssh -i $HOME/.ssh/feed -o BatchMode=yes" --delay-updates --chmod=D755,F644 \
             out/desktop/ "$FEED_DEPLOY_HOST:v1/desktop/"
           for f in out/desktop/*; do
             curl -fsS "https://fadenstack.com/updates/v1/desktop/$(basename "$f")" -o live-index
