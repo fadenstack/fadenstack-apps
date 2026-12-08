@@ -38,6 +38,24 @@ shasum -a 256 <file>                    # macOS
 Get-FileHash <file> -Algorithm SHA256   # Windows PowerShell
 ```
 
+Release files that come with a `<file>.sigstore.json` (the Office add-ins from 0.3.9, the desktop agent from 0.1.0) are
+signed with our cosign key. The public key and the SHA-256 of the key file are on the security page:
+<https://fadenstack.com/security/#signing-key>. Download the key, compare its SHA-256, then check the file:
+
+```
+cosign verify-blob --key agents-cosign.pub --bundle <file>.sigstore.json --insecure-ignore-tlog=true <file>
+```
+
+Our signatures are not recorded in Sigstore's public transparency log, so the command tells cosign not to look for
+them there. Releases from before 6 December 2026, when the key was made, are not signed with this key.
+
+On Windows, the Office add-ins' installer (from 0.3.9), the desktop agent's setup (from 0.1.0) and our program files in
+them are signed with Authenticode by Emagin8 UG (haftungsbeschränkt), through Microsoft Artifact Signing. Program files
+from other makers keep their makers' signatures where they have one. To check the installer, the setup or one of our
+files: its **Properties**, **Digital Signatures**, or in PowerShell
+`Get-AuthenticodeSignature <file> | Format-List Status, SignerCertificate`: the status must be `Valid` and the signer
+Emagin8 UG (haftungsbeschränkt).
+
 ## How Fadenstack servers learn about new releases
 
 Once a day, a Fadenstack server reads a signed list of these releases from fadenstack.com. It is the same public file

@@ -50,3 +50,8 @@ Security fixes go into the newest release of each app. Install it to stay protec
 ## Checking a download
 
 Each release contains `SHA256SUMS`: compare a file's SHA-256 with its line there (see the [README](README.md)).
+
+The Office add-ins (from 0.3.9) and the desktop agent (from 0.1.0) are also signed. Their release files that come with a
+`<file>.sigstore.json` are signed with our cosign key (public key: <https://fadenstack.com/security/#signing-key>). On
+Windows, their installers and our program files in them are signed with Authenticode by Emagin8 UG
+(haftungsbeschränkt). The [README](README.md) shows how to check both.
