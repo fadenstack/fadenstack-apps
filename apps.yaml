@@ -7,18 +7,40 @@
 apps:
 - id: desktop
   name:
-    en: "Desktop agent"
-    de: "Desktop-Agent"
-    fr: "Agent de bureau"
-    es: "Agente de escritorio"
-    zh: "桌面代理"
+    en: Desktop agent
+    de: Desktop-Agent
+    fr: Agent de bureau
+    es: Agente de escritorio
+    zh: 桌面代理
   description:
-    en: "An AI teammate on your desktop: it reads what you share, points the way and hands work to Word, Excel and PowerPoint, asking before every change."
-    de: "Ein KI-Teammitglied auf Ihrem Desktop: Es liest, was Sie teilen, zeigt den Weg und übergibt Arbeit an Word, Excel und PowerPoint – und fragt vor jeder Änderung."
-    fr: "Un coéquipier IA sur votre bureau : il lit ce que vous partagez, montre le chemin et confie du travail à Word, Excel et PowerPoint, et demande d’abord."
-    es: "Un compañero de IA en su escritorio: lee lo que comparte, le indica el camino y pasa trabajo a Word, Excel y PowerPoint, preguntando antes de cada cambio."
-    zh: "您桌面上的 AI 队友：它读取您共享的内容，指明操作位置，并把工作交给 Word、Excel 和 PowerPoint，每次更改前都会征求同意。"
+    en: 'An AI teammate on your desktop: it reads what you share, points the way and hands work to Word, Excel and PowerPoint,
+      asking before every change.'
+    de: 'Ein KI-Teammitglied auf Ihrem Desktop: Es liest, was Sie teilen, zeigt den Weg und übergibt Arbeit an Word, Excel
+      und PowerPoint – und fragt vor jeder Änderung.'
+    fr: 'Un coéquipier IA sur votre bureau : il lit ce que vous partagez, montre le chemin et confie du travail à Word, Excel
+      et PowerPoint, et demande d’abord.'
+    es: 'Un compañero de IA en su escritorio: lee lo que comparte, le indica el camino y pasa trabajo a Word, Excel y PowerPoint,
+      preguntando antes de cada cambio.'
+    zh: 您桌面上的 AI 队友：它读取您共享的内容，指明操作位置，并把工作交给 Word、Excel 和 PowerPoint，每次更改前都会征求同意。
   page: https://fadenstack.com/agents/desktop/
   reports_as:
   - Fadenstack desktop agent
-  releases: []
+  releases:
+  - version: 0.1.0
+    channel: stable
+    date: '2026-12-08'
+    severity: normal
+    summary:
+      en: The first public release.
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.0
+    files:
+    - platform: windows-x64
+      kind: setup
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.0/Fadenstack.Desktop-stable-win-x64-Setup.exe
+      sha256: 36e22f9f30c56b7dc448cfad5e0336bbc52fc46235faedb6d1474f243e4d6783
+      size: 140165160
+    - platform: windows-x64
+      kind: portable
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.0/Fadenstack-Desktop-0.1.0-win-x64.zip
+      sha256: efca29081d3204f7350956ecc0740a12cf3b79e8dd3907dcae851fba540b3783
+      size: 130004054
