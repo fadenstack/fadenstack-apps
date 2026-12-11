@@ -25,6 +25,35 @@ How a release of a Fadenstack agent reaches its users, and what each part of thi
 The run's artifact holds the entry, the release text, the diff of this repository and the list as it would be built.
 Delete the draft afterwards: a draft of the same tag stops the next run.
 
+## Older releases: the archive
+
+The public releases here are the release archive of the Chrome extension, the Office add-ins and the desktop agent.
+The owner set its rule on 11 Dec 2026 in the support period text. The source is fadenstack-dev `c05a1213`:
+`compliance/agents/support-period.de.md` (binding) and `.en.md`. In English:
+
+> Every version, with its security notices, stays available for at least ten years after its release, and at least
+> until the end of the support period. Our release archive (currently on GitHub) offers it publicly, marked as
+> superseded: older versions get no security updates, so install the latest. A version with a known exploitable
+> vulnerability is available on request only, from support@fadenstack.com.
+
+**A newer release supersedes the one before it.** Once the newer one is public, give the older release's text this
+first line:
+
+`Superseded by [<app>-v<version>](<its release>): older versions get no security updates, so install the latest.`
+
+Its entry in `apps.yaml` stays as it is. Servers show only an app's newest release. They tell the administrator when
+people still run an older one (core, `backend/faden_backend/services/updates/apps.py`).
+
+**A version with a known exploitable vulnerability** is available on request only. On the owner's go:
+1. Keep a copy of its files, signatures and `SHA256SUMS`. We answer requests from that copy.
+2. Remove its files from the public release. The release and its text stay.
+3. Add this line to its text, with a link to the security advisory:
+   `A version with a known exploitable vulnerability is available on request only, from support@fadenstack.com.`
+4. Set its `files` to `[]` in `apps.yaml`, by a reviewed commit. The app list run then publishes the list without them.
+
+The Nextcloud app's releases are in `fadenstack/faden-agent-nextcloud` and in Nextcloud's App Store. The same rule
+applies there.
+
 ## Settings and secrets (the owner, before the first run)
 
 **The environment `publish`:**
