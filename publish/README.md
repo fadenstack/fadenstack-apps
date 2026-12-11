@@ -39,7 +39,7 @@ The owner set its rule on 11 Dec 2026 in the support period text. The source is 
 **A newer release supersedes the one before it.** Once the newer one is public, give the older release's text this
 first line:
 
-`Superseded by [<app>-v<version>](<its release>): older versions get no security updates, so install the latest.`
+`Superseded by [<app>-v<version>](<its release>). Install the latest version for security updates.`
 
 Its entry in `apps.yaml` stays as it is. Servers show only an app's newest release. They tell the administrator when
 people still run an older one (core, `backend/faden_backend/services/updates/apps.py`).
