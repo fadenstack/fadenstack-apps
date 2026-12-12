@@ -53,7 +53,7 @@ apps:
     de: Fadenstack für Office
     fr: Fadenstack pour Office
     es: Fadenstack para Office
-    zh-Hans: 适用于 Office 的 Fadenstack
+    zh: 适用于 Office 的 Fadenstack
   description:
     en: Assistants in Word, Excel, PowerPoint and Outlook on Windows, installed for all users of a computer.
     de: Assistenten in Word, Excel, PowerPoint und Outlook unter Windows, für alle Benutzer eines Computers installiert.
@@ -91,7 +91,7 @@ apps:
     de: Fadenstack für Chrome
     fr: Fadenstack pour Chrome
     es: Fadenstack para Chrome
-    zh-Hans: 适用于 Chrome 的 Fadenstack
+    zh: 适用于 Chrome 的 Fadenstack
   description:
     en: An assistant in Chrome's side panel that reads the page you are on, with your permission per site.
     de: Ein Assistent in der Seitenleiste von Chrome, der die geöffnete Seite liest, mit Ihrer Erlaubnis je Website.
@@ -115,6 +115,6 @@ apps:
         de: "Behebt ein Sicherheitsproblem der 0.3.1 aus dem Chrome Web Store: Wo eine Organisation die KI-Kennzeichnung verlangt, wird ein Text, den der Agent nicht kennzeichnen kann, nicht mehr ungekennzeichnet eingefügt (SDK 0.3.2)."
         fr: "Corrige un problème de sécurité de la version 0.3.1 du Chrome Web Store : lorsqu'une organisation exige le marquage IA, un texte que l'agent ne peut pas marquer n'est plus inséré sans marquage (SDK 0.3.2)."
         es: "Corrige un problema de seguridad de la versión 0.3.1 de Chrome Web Store: cuando una organización exige la marca de IA, un texto que el agente no puede marcar ya no se inserta sin marca (SDK 0.3.2)."
-        zh-Hans: "修复 Chrome 网上应用店中 0.3.1 版的一个安全问题：在组织要求 AI 标记时，代理无法标记的文本不再以无标记方式插入（SDK 0.3.2）。"
+        zh: "修复 Chrome 网上应用店中 0.3.1 版的一个安全问题：在组织要求 AI 标记时，代理无法标记的文本不再以无标记方式插入（SDK 0.3.2）。"
       notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/chrome-v0.3.2
       files: []
