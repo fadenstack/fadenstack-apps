@@ -26,6 +26,10 @@ apps:
   page: https://fadenstack.com/agents/desktop/
   reports_as:
   - Fadenstack desktop agent
+  # Security fixes until at least 8 December 2027, which we may extend (SECURITY.md, EULA 10.1; owner, 2 Dec 2026).
+  series:
+  - series: '0.1'
+    supported_until: 2027-12-08
   releases:
   - version: 0.1.0
     channel: stable
