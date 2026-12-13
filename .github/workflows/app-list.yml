@@ -10,8 +10,9 @@
 # list, so this daily run renews them too. Only the indexes in this repository are signed, never what the server holds.
 #
 # Two jobs, so a problem with the desktop's indexes never stops the list's renewal; each key reaches only the step that
-# signs with it. The keys are secrets of the environment `feeds` (main only, no reviewer): a workflow run on another
-# branch gets none of them.
+# signs with it. They run one after the other, the list first: the server takes one copy at a time (rrsync's lock).
+# The keys are secrets of the environment `feeds` (main only, no reviewer): a workflow run on another branch gets none
+# of them.
 name: App list
 
 on:
@@ -111,8 +112,11 @@ jobs:
 
   # The desktop's indexes, as the publish workflow committed them, signed anew: an index nobody renews expires after
   # 14 days, and the setup's copies then stop updating (desktop-agent/34 PD14). Its own job: whatever goes wrong here,
-  # the list above is renewed all the same.
+  # the list above is renewed all the same. It waits for the list, because the server takes one copy at a time: on
+  # 13 Dec 2026 both ran together and the list's copy was refused. If the list fails, this job still runs.
   desktop-indexes:
+    needs: publish
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: feeds
