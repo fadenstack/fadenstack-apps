@@ -37,6 +37,13 @@ apps:
     summary:
       en: 'Security update: fixes security flaws in version 0.1.0. A crafted document, or an MCP server or Fadenstack server
         that an attacker controls, could make the app very slow or close it.'
+      de: 'Sicherheitsupdate: behebt Sicherheitslücken in Version 0.1.0. Ein präpariertes Dokument oder ein MCP-Server oder
+        Fadenstack-Server, den ein Angreifer kontrolliert, kann die App sehr langsam machen oder beenden.'
+      fr: 'Mise à jour de sécurité : corrige des vulnérabilités dans la version 0.1.0. Un document spécialement conçu, ou
+        un serveur MCP ou Fadenstack contrôlé par un attaquant, peut rendre l’application très lente ou la fermer.'
+      es: 'Actualización de seguridad: corrige vulnerabilidades en la versión 0.1.0. Un documento especialmente diseñado,
+        o un servidor MCP o Fadenstack controlado por un atacante, puede volver la aplicación muy lenta o cerrarla.'
+      zh: 安全更新：修复 0.1.0 版的安全漏洞。经过特殊构造的文档，或由攻击者控制的 MCP 服务器或 Fadenstack 服务器，可能使应用变得非常缓慢或意外关闭。
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.1
     files:
     - platform: windows-x64
