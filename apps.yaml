@@ -26,11 +26,29 @@ apps:
   page: https://fadenstack.com/agents/desktop/
   reports_as:
   - Fadenstack desktop agent
-  # Security fixes until at least 8 December 2027, which we may extend (SECURITY.md, EULA 10.1; owner, 2 Dec 2026).
   series:
   - series: '0.1'
     supported_until: 2027-12-08
   releases:
+  - version: 0.1.1
+    channel: stable
+    date: '2026-12-14'
+    severity: security
+    summary:
+      en: 'Security update: fixes security flaws in version 0.1.0. A crafted document, or an MCP server or Fadenstack server
+        that an attacker controls, could make the app very slow or close it.'
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.1
+    files:
+    - platform: windows-x64
+      kind: setup
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.1/Fadenstack.Desktop-stable-win-x64-Setup.exe
+      sha256: 8be2cae2da72b7611eaf3a2b0e3a859eca7ed81e7362e718d43b6d1df5010729
+      size: 137831992
+    - platform: windows-x64
+      kind: portable
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.1/Fadenstack-Desktop-0.1.1-win-x64.zip
+      sha256: 4167cc85ee1a7025a1c390ff1c2de2398a5229c4cd31b9e65375fe876a388231
+      size: 127768389
   - version: 0.1.0
     channel: stable
     date: '2026-12-08'
@@ -49,8 +67,6 @@ apps:
       url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.0/Fadenstack-Desktop-0.1.0-win-x64.zip
       sha256: efca29081d3204f7350956ecc0740a12cf3b79e8dd3907dcae851fba540b3783
       size: 130004054
-
-# The Office add-ins: one app to the SDK and the server, "Office add-ins" (DescribeApp), with an agent per application.
 - id: office
   name:
     en: Fadenstack for Office
@@ -62,50 +78,52 @@ apps:
     en: Assistants in Word, Excel, PowerPoint and Outlook on Windows, installed for all users of a computer.
     de: Assistenten in Word, Excel, PowerPoint und Outlook unter Windows, für alle Benutzer eines Computers installiert.
   page: https://fadenstack.com/agents/office/
-  reports_as: [Office add-ins]
+  reports_as:
+  - Office add-ins
   connect: office
   agents:
     word: word-assistant
     excel: excel-assistant
     powerpoint: powerpoint-assistant
     outlook: outlook-assistant
-  # Security fixes until at least 8 December 2027, which we may extend (SECURITY.md, EULA 10.1; owner, 2 Dec 2026).
   series:
-    - series: "0.3"
-      supported_until: 2027-12-08
+  - series: '0.3'
+    supported_until: 2027-12-08
   releases:
-    - version: "0.3.10"
-      channel: stable
-      date: 2026-12-13
-      severity: security
-      summary:
-        en: "Security update: fixes security flaws in version 0.3.9. An AI service, MCP server or Fadenstack server that an attacker controls could make the Office application slow or close it."
-        de: "Sicherheitsupdate: behebt Sicherheitslücken in Version 0.3.9. Ein KI-Dienst, MCP-Server oder Fadenstack-Server, den ein Angreifer kontrolliert, kann die Office-Anwendung verlangsamen oder beenden."
-        fr: "Mise à jour de sécurité : corrige des vulnérabilités dans la version 0.3.9. Un service d’IA, un serveur MCP ou un serveur Fadenstack contrôlé par un attaquant peut ralentir l’application Office ou la fermer."
-        es: "Actualización de seguridad: corrige vulnerabilidades en la versión 0.3.9. Un servicio de IA, un servidor MCP o un servidor Fadenstack controlado por un atacante puede ralentizar la aplicación de Office o cerrarla."
-        zh: "安全更新：修复 0.3.9 版的安全漏洞。由攻击者控制的 AI 服务、MCP 服务器或 Fadenstack 服务器可能使 Office 应用变慢或意外关闭。"
-      notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.10
-      files:
-        - platform: windows-x64
-          kind: msi
-          url: https://github.com/fadenstack/fadenstack-apps/releases/download/office-v0.3.10/FadenstackOfficeAgents-0.3.10.msi
-          sha256: 659a90f81812503c5c878eeb3d1422355186d20b41d2bf40af1cb25a27241f3c
-          size: 11472896
-    - version: "0.3.9"
-      channel: stable
-      date: 2026-12-08
-      severity: normal
-      summary:
-        en: The first public release.
-      notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.9
-      files:
-        - platform: windows-x64
-          kind: msi
-          url: https://github.com/fadenstack/fadenstack-apps/releases/download/office-v0.3.9/FadenstackOfficeAgents-0.3.9.msi
-          sha256: efca6155444363ccf5e021d020df89b51b29f3a85f00d90b8ade98c9ed37d0ef
-          size: 11472896
-
-# The Chrome extension, from the Chrome Web Store (store and store_id once the listing is public).
+  - version: 0.3.10
+    channel: stable
+    date: 2026-12-13
+    severity: security
+    summary:
+      en: 'Security update: fixes security flaws in version 0.3.9. An AI service, MCP server or Fadenstack server that an
+        attacker controls could make the Office application slow or close it.'
+      de: 'Sicherheitsupdate: behebt Sicherheitslücken in Version 0.3.9. Ein KI-Dienst, MCP-Server oder Fadenstack-Server,
+        den ein Angreifer kontrolliert, kann die Office-Anwendung verlangsamen oder beenden.'
+      fr: 'Mise à jour de sécurité : corrige des vulnérabilités dans la version 0.3.9. Un service d’IA, un serveur MCP ou
+        un serveur Fadenstack contrôlé par un attaquant peut ralentir l’application Office ou la fermer.'
+      es: 'Actualización de seguridad: corrige vulnerabilidades en la versión 0.3.9. Un servicio de IA, un servidor MCP o
+        un servidor Fadenstack controlado por un atacante puede ralentizar la aplicación de Office o cerrarla.'
+      zh: 安全更新：修复 0.3.9 版的安全漏洞。由攻击者控制的 AI 服务、MCP 服务器或 Fadenstack 服务器可能使 Office 应用变慢或意外关闭。
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.10
+    files:
+    - platform: windows-x64
+      kind: msi
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/office-v0.3.10/FadenstackOfficeAgents-0.3.10.msi
+      sha256: 659a90f81812503c5c878eeb3d1422355186d20b41d2bf40af1cb25a27241f3c
+      size: 11472896
+  - version: 0.3.9
+    channel: stable
+    date: 2026-12-08
+    severity: normal
+    summary:
+      en: The first public release.
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.9
+    files:
+    - platform: windows-x64
+      kind: msi
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/office-v0.3.9/FadenstackOfficeAgents-0.3.9.msi
+      sha256: efca6155444363ccf5e021d020df89b51b29f3a85f00d90b8ade98c9ed37d0ef
+      size: 11472896
 - id: chrome
   name:
     en: Fadenstack for Chrome
@@ -119,23 +137,28 @@ apps:
   page: https://fadenstack.com/agents/chrome/
   store: https://chromewebstore.google.com/detail/fadenstack/holegidehffeljgebldkojckbmjibgnc
   store_id: holegidehffeljgebldkojckbmjibgnc
-  reports_as: [Chrome extension]
+  reports_as:
+  - Chrome extension
   connect: chrome
   agents:
     default: browser-assistant
   series:
-    - series: "0.3"
-      supported_until: 2027-12-08
+  - series: '0.3'
+    supported_until: 2027-12-08
   releases:
-    - version: "0.3.2"
-      channel: stable
-      date: 2026-12-08
-      severity: security
-      summary:
-        en: "Fixes a security issue in the 0.3.1 from the Chrome Web Store: where an organisation requires the AI mark, a text the agent cannot mark is no longer placed unmarked (SDK 0.3.2)."
-        de: "Behebt ein Sicherheitsproblem der 0.3.1 aus dem Chrome Web Store: Wo eine Organisation die KI-Kennzeichnung verlangt, wird ein Text, den der Agent nicht kennzeichnen kann, nicht mehr ungekennzeichnet eingefügt (SDK 0.3.2)."
-        fr: "Corrige un problème de sécurité de la version 0.3.1 du Chrome Web Store : lorsqu'une organisation exige le marquage IA, un texte que l'agent ne peut pas marquer n'est plus inséré sans marquage (SDK 0.3.2)."
-        es: "Corrige un problema de seguridad de la versión 0.3.1 de Chrome Web Store: cuando una organización exige la marca de IA, un texto que el agente no puede marcar ya no se inserta sin marca (SDK 0.3.2)."
-        zh: "修复 Chrome 网上应用店中 0.3.1 版的一个安全问题：在组织要求 AI 标记时，代理无法标记的文本不再以无标记方式插入（SDK 0.3.2）。"
-      notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/chrome-v0.3.2
-      files: []
+  - version: 0.3.2
+    channel: stable
+    date: 2026-12-08
+    severity: security
+    summary:
+      en: 'Fixes a security issue in the 0.3.1 from the Chrome Web Store: where an organisation requires the AI mark, a text
+        the agent cannot mark is no longer placed unmarked (SDK 0.3.2).'
+      de: 'Behebt ein Sicherheitsproblem der 0.3.1 aus dem Chrome Web Store: Wo eine Organisation die KI-Kennzeichnung verlangt,
+        wird ein Text, den der Agent nicht kennzeichnen kann, nicht mehr ungekennzeichnet eingefügt (SDK 0.3.2).'
+      fr: 'Corrige un problème de sécurité de la version 0.3.1 du Chrome Web Store : lorsqu''une organisation exige le marquage
+        IA, un texte que l''agent ne peut pas marquer n''est plus inséré sans marquage (SDK 0.3.2).'
+      es: 'Corrige un problema de seguridad de la versión 0.3.1 de Chrome Web Store: cuando una organización exige la marca
+        de IA, un texto que el agente no puede marcar ya no se inserta sin marca (SDK 0.3.2).'
+      zh: 修复 Chrome 网上应用店中 0.3.1 版的一个安全问题：在组织要求 AI 标记时，代理无法标记的文本不再以无标记方式插入（SDK 0.3.2）。
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/chrome-v0.3.2
+    files: []
