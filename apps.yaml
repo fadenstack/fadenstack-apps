@@ -37,6 +37,13 @@ apps:
     summary:
       en: The app now asks before the assistant repeats a press that a website left unanswered. It updates the browser driver
         and fixes an Ollama fault.
+      de: Die App fragt jetzt, bevor der Assistent ein Drücken wiederholt, auf das eine Website nicht geantwortet hat. Sie
+        aktualisiert den Browser-Treiber und behebt einen Ollama-Fehler.
+      fr: L’application demande désormais confirmation avant que l’assistant ne répète un clic auquel un site web n’a pas
+        répondu. Elle met à jour le pilote du navigateur et corrige une erreur liée à Ollama.
+      es: La aplicación ahora pregunta antes de que el asistente repita un clic al que un sitio web no respondió. Actualiza
+        el controlador del navegador y corrige un fallo con Ollama.
+      zh: 现在，如果网站没有响应某次点击，应用会在助手重复该点击前先询问您。应用还更新了浏览器驱动程序，并修复了一个 Ollama 故障。
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.2
     files:
     - platform: windows-x64
