@@ -30,6 +30,25 @@ apps:
   - series: '0.1'
     supported_until: 2027-12-08
   releases:
+  - version: 0.1.2
+    channel: stable
+    date: '2026-12-21'
+    severity: normal
+    summary:
+      en: The app now asks before the assistant repeats a press that a website left unanswered. It updates the browser driver
+        and fixes an Ollama fault.
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.2
+    files:
+    - platform: windows-x64
+      kind: setup
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.2/Fadenstack.Desktop-stable-win-x64-Setup.exe
+      sha256: cd238a2973d1b062c57ec9580321af6abfe36edd011ea53cbc2f55feaa26c967
+      size: 138282400
+    - platform: windows-x64
+      kind: portable
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.2/Fadenstack-Desktop-0.1.2-win-x64.zip
+      sha256: 37034038d1f9c3920d251ac19dbe0a5b266f05017ab4ce096ff414ae9435a818
+      size: 128229593
   - version: 0.1.1
     channel: stable
     date: '2026-12-14'
