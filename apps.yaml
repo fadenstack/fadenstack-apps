@@ -113,6 +113,23 @@ apps:
   - series: '0.3'
     supported_until: 2027-12-08
   releases:
+  - version: "0.3.11"
+    channel: stable
+    date: 2026-12-21
+    severity: normal
+    summary:
+      en: "Adds an update reminder every 30 days, which IT can switch off. Fixes a paragraph fault in Word and failing chats with some Ollama models."
+      de: "Bringt eine Update-Erinnerung alle 30 Tage, die Ihre IT abschalten kann. Behebt außerdem einen Absatzfehler in Word und fehlschlagende Chats mit einigen Ollama-Modellen."
+      fr: "Ajoute un rappel de mise à jour tous les 30 jours, que votre service informatique peut désactiver. Corrige une erreur de paragraphe dans Word et des conversations qui échouaient avec certains modèles Ollama."
+      es: "Añade un recordatorio de actualización cada 30 días, que su equipo de TI puede desactivar. Corrige un error de párrafo en Word y los chats que fallaban con algunos modelos de Ollama."
+      zh: "新增每 30 天一次的更新提醒，IT 部门可以将其关闭。修复 Word 中的段落错误，以及使用部分 Ollama 模型时聊天失败的问题。"
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.11
+    files:
+    - platform: windows-x64
+      kind: msi
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/office-v0.3.11/FadenstackOfficeAgents-0.3.11.msi
+      sha256: b259ce7d71b430e34da6a4f425da81fad02ce6885cb6c7fdd1f138b2f00e4dad
+      size: 11497472
   - version: 0.3.10
     channel: stable
     date: 2026-12-13
