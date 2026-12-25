@@ -30,6 +30,25 @@ apps:
   - series: '0.1'
     supported_until: 2027-12-08
   releases:
+  - version: 0.1.3
+    channel: stable
+    date: '2026-12-25'
+    severity: security
+    summary:
+      en: 'Security update: characters that hide text are removed before the AI reads it. Other programs can no longer read
+        password and key fields through accessibility tools. Data is kept apart per server address and person.'
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.3
+    files:
+    - platform: windows-x64
+      kind: setup
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.3/Fadenstack.Desktop-stable-win-x64-Setup.exe
+      sha256: 4271b584e170e1cf5b2cd45b8e5bb375ae1ba1884122b8804994552b8c64ea7f
+      size: 157363880
+    - platform: windows-x64
+      kind: portable
+      url: https://github.com/fadenstack/fadenstack-apps/releases/download/desktop-v0.1.3/Fadenstack-Desktop-0.1.3-win-x64.zip
+      sha256: 26174608a754b42eb84b47750f23bcf6470d9ada663266dcd05aac183481c147
+      size: 147307474
   - version: 0.1.2
     channel: stable
     date: '2026-12-21'
@@ -113,16 +132,20 @@ apps:
   - series: '0.3'
     supported_until: 2027-12-08
   releases:
-  - version: "0.3.11"
+  - version: 0.3.11
     channel: stable
     date: 2026-12-21
     severity: normal
     summary:
-      en: "Adds an update reminder every 30 days, which IT can switch off. Fixes a paragraph fault in Word and failing chats with some Ollama models."
-      de: "Bringt eine Update-Erinnerung alle 30 Tage, die Ihre IT abschalten kann. Behebt außerdem einen Absatzfehler in Word und fehlschlagende Chats mit einigen Ollama-Modellen."
-      fr: "Ajoute un rappel de mise à jour tous les 30 jours, que votre service informatique peut désactiver. Corrige une erreur de paragraphe dans Word et des conversations qui échouaient avec certains modèles Ollama."
-      es: "Añade un recordatorio de actualización cada 30 días, que su equipo de TI puede desactivar. Corrige un error de párrafo en Word y los chats que fallaban con algunos modelos de Ollama."
-      zh: "新增每 30 天一次的更新提醒，IT 部门可以将其关闭。修复 Word 中的段落错误，以及使用部分 Ollama 模型时聊天失败的问题。"
+      en: Adds an update reminder every 30 days, which IT can switch off. Fixes a paragraph fault in Word and failing chats
+        with some Ollama models.
+      de: Bringt eine Update-Erinnerung alle 30 Tage, die Ihre IT abschalten kann. Behebt außerdem einen Absatzfehler in Word
+        und fehlschlagende Chats mit einigen Ollama-Modellen.
+      fr: Ajoute un rappel de mise à jour tous les 30 jours, que votre service informatique peut désactiver. Corrige une erreur
+        de paragraphe dans Word et des conversations qui échouaient avec certains modèles Ollama.
+      es: Añade un recordatorio de actualización cada 30 días, que su equipo de TI puede desactivar. Corrige un error de párrafo
+        en Word y los chats que fallaban con algunos modelos de Ollama.
+      zh: 新增每 30 天一次的更新提醒，IT 部门可以将其关闭。修复 Word 中的段落错误，以及使用部分 Ollama 模型时聊天失败的问题。
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.11
     files:
     - platform: windows-x64
