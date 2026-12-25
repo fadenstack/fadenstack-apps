@@ -37,6 +37,16 @@ apps:
     summary:
       en: 'Security update: characters that hide text are removed before the AI reads it. Other programs can no longer read
         password and key fields through accessibility tools. Data is kept apart per server address and person.'
+      de: 'Sicherheitsupdate: Zeichen, die Text verbergen, werden entfernt, bevor die KI ihn liest. Andere Programme
+        können Passwort- und Schlüsselfelder nicht mehr über Bedienungshilfen lesen. Daten werden je Serveradresse und
+        Person getrennt gehalten.'
+      fr: 'Mise à jour de sécurité : les caractères qui masquent du texte sont supprimés avant que l’IA ne le lise.
+        D’autres programmes ne peuvent plus lire les champs de mot de passe et de clé via les outils d’accessibilité.
+        Les données sont conservées séparément pour chaque adresse de serveur et chaque personne.'
+      es: 'Actualización de seguridad: los caracteres que ocultan texto se eliminan antes de que la IA lo lea. Otros
+        programas ya no pueden leer los campos de contraseña y clave mediante herramientas de accesibilidad. Los datos
+        se guardan por separado para cada dirección de servidor y cada persona.'
+      zh: 安全更新：隐藏文本的字符会在 AI 读取前被移除。其他程序无法再通过辅助功能工具读取密码和密钥字段。数据按服务器地址和用户分开保存。
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.3
     files:
     - platform: windows-x64
