@@ -35,7 +35,18 @@ apps:
     date: '2026-12-26'
     severity: normal
     summary:
-      en: Fadenstack desktop agent 0.1.4
+      en: You can now trust a server whose certificate authority this computer does not know, for that server only. When you
+        stop an answer, your next message now gives the AI your question and the answer so far.
+      de: Sie können jetzt einem Server vertrauen, dessen Zertifizierungsstelle dieser Computer nicht kennt. Das gilt nur
+        für diesen Server. Wenn Sie eine Antwort stoppen, erhält die KI mit Ihrer nächsten Nachricht jetzt Ihre Frage und
+        die Antwort bis dahin.
+      fr: Vous pouvez désormais faire confiance à un serveur dont l’autorité de certification est inconnue de cet ordinateur,
+        pour ce serveur uniquement. Quand vous arrêtez une réponse, votre message suivant transmet désormais à l’IA votre
+        question et la réponse obtenue jusque-là.
+      es: Ahora puede confiar en un servidor cuya autoridad de certificación este equipo no conoce, solo para ese servidor.
+        Cuando detiene una respuesta, su siguiente mensaje ahora envía a la IA su pregunta y la respuesta obtenida hasta ese
+        momento.
+      zh: 现在，即使此计算机不认识某个服务器的证书颁发机构，您也可以信任该服务器，且仅对该服务器有效。停止回答后，您的下一条消息现在会把您的问题和到那时为止的回答一并发给 AI。
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.1.4
     files:
     - platform: windows-x64
