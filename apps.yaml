@@ -214,6 +214,18 @@ apps:
   - series: '0.3'
     supported_until: 2027-12-08
   releases:
+  - version: "0.3.3"
+    channel: stable
+    date: 2026-12-26
+    severity: security
+    summary:
+      en: "Adds time limits to PDF reading and removes characters that hide text before the AI reads it. Text that cannot get its AI mark no longer goes out unnoticed."
+      de: "Begrenzt die Lesezeit für PDFs und entfernt Zeichen, die Text verbergen, bevor die KI ihn liest. Text, der kein KI-Kennzeichen bekommen kann, geht nicht mehr unbemerkt hinaus."
+      fr: "Ajoute des délais à la lecture des PDF et supprime les caractères qui masquent du texte avant que l'IA ne le lise. Un texte qui ne peut pas recevoir sa marque d'IA ne part plus sans avertissement."
+      es: "Añade límites de tiempo a la lectura de PDF y elimina los caracteres que ocultan texto antes de que la IA lo lea. El texto que no puede recibir su marca de IA ya no sale sin aviso."
+      zh: "为读取 PDF 增加时间限制，并在 AI 读取文本前删除会隐藏文本的字符。无法获得 AI 标记的文本不再会在无提示的情况下发出。"
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/chrome-v0.3.3
+    files: []
   - version: 0.3.2
     channel: stable
     date: 2026-12-08
