@@ -243,6 +243,22 @@ apps:
   - series: '0.3'
     supported_until: 2027-12-08
   releases:
+  - version: 0.3.4
+    channel: stable
+    date: '2026-12-27'
+    severity: normal
+    summary:
+      en: When you stop an answer, your next message now gives the AI your question and the answer so far. In the settings
+        menu, a switch shows if a setting is on or off.
+      de: Wenn Sie eine Antwort stoppen, erhält die KI mit Ihrer nächsten Nachricht jetzt Ihre Frage und die Antwort bis dahin.
+        Im Einstellungsmenü zeigt ein Schalter, ob eine Einstellung an oder aus ist.
+      fr: Quand vous arrêtez une réponse, votre message suivant transmet désormais à l'IA votre question et la réponse obtenue
+        jusque-là. Dans le menu des paramètres, un interrupteur indique si un réglage est activé ou désactivé.
+      es: Cuando detiene una respuesta, su siguiente mensaje ahora envía a la IA su pregunta y la respuesta obtenida hasta
+        ese momento. En el menú de configuración, un interruptor muestra si una opción está activada o desactivada.
+      zh: 停止回答后，您的下一条消息现在会把您的问题和到那时为止的回答一并发给 AI。在设置菜单中，开关会显示某项设置是开启还是关闭。
+    notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/chrome-v0.3.4
+    files: []
   - version: 0.3.3
     channel: stable
     date: 2026-12-26
