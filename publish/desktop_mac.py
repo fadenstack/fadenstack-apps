@@ -227,8 +227,8 @@ def installer_app(expanded: Path) -> list[Path]:
     """The apps a setup package installs: every <x>.app with an Info.plist below a Payload folder of the expanded
     package, not one inside another app.
 
-    The layout of Velopack's setup package has not been seen yet, so this assumes no component name and no depth below
-    Payload."""
+    Velopack's setup package (seen 27 Dec 2026 on a notarised test package) has one component, 1.pkg, with
+    Payload/<name>.app; this still assumes no component name and no depth below Payload."""
     apps = []
     for folder, folders, files in os.walk(expanded):  # follows no link
         for name in [*folders, *files]:

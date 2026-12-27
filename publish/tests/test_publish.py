@@ -469,14 +469,14 @@ GOOD = {
 }
 
 
-IN_PAYLOAD = "Fadenstack.Desktop.pkg/Payload/Fadenstack.app/Contents/"
+IN_PAYLOAD = "1.pkg/Payload/Fadenstack.app/Contents/"
 
 
 def payload() -> dict[str, bytes]:
-    """What `pkgutil --expand-full` leaves of a distribution package with one component; the app has a helper app."""
+    """What `pkgutil --expand-full` leaves of a distribution package with one component (Velopack names it 1.pkg); the app has a helper app."""
     return {
         "Distribution": b"<installer-gui-script/>",
-        "Fadenstack.Desktop.pkg/PackageInfo": b"<pkg-info/>",
+        "1.pkg/PackageInfo": b"<pkg-info/>",
         IN_PAYLOAD + "Info.plist": info_plist(plistlib.FMT_BINARY),
         IN_PAYLOAD + "MacOS/Faden.Desktop": b"program",
         IN_PAYLOAD + "Helpers/Helper.app/Contents/Info.plist": info_plist(CFBundleIdentifier="com.example.helper"),
@@ -819,7 +819,7 @@ def test_the_full_package_is_this_product_in_this_version(tmp_path, key, package
 
 @pytest.mark.parametrize("files, problem", [
     ({}, "it installs 0"),
-    ({"Fadenstack.Desktop.pkg/Payload/Other.app/Contents/Info.plist": info_plist()}, "it installs 2"),
+    ({"1.pkg/Payload/Other.app/Contents/Info.plist": info_plist()}, "it installs 2"),
     ({IN_PAYLOAD + "Info.plist": info_plist(FadenstackVersion="0.0.0")}, "FadenstackVersion is"),
     ({IN_PAYLOAD + "Info.plist": info_plist(CFBundleIdentifier="com.fadenstack.office")}, "CFBundleIdentifier is"),
     ({IN_PAYLOAD + "Info.plist": info_plist(CFBundleShortVersionString="9.9.9")}, "CFBundleShortVersionString is"),
