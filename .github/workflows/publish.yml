@@ -8,7 +8,9 @@
 #            fetches and checks the private prerelease with a read-only token and lays out what is published
 #            (publish/README.md has the contract); then, for every app alike: the public release <app>-v<version> here,
 #            the app's release in apps.yaml (checked with Fadenstack's builder), the commit to main, and the app list run,
-#            which signs apps.json and the desktop's index and puts them on fadenstack.com (app-list.yml).
+#            which signs apps.json and the desktop's indexes and puts them on fadenstack.com (app-list.yml).
+#            It runs on macOS: a desktop release may carry Mac files, which only a Mac can check
+#            (publish/desktop_mac.py), and one job means one approval.
 # A rehearsal (the input `rehearsal`, on by default) goes as far as users would see it and no further: the public release
 # stays a draft, nothing is committed and the app list run is not started; the run's artifact holds what would change.
 #
@@ -82,7 +84,7 @@ jobs:
 
   publish:
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 30
     environment: publish
     permissions:
@@ -147,6 +149,16 @@ jobs:
           fi
           python publish/desktop.py --tag "$TAG" --work "$WORK" --summary "$SUMMARY" --severity "$SEVERITY"
 
+      # Gates everything below. Gatekeeper may be off on a hosted runner, and then it accepts anything: it is switched
+      # on here, and the check fails all the same if it is still off. Without Mac files the script has nothing to do.
+      - name: "desktop: the Mac files, as a Mac checks them"
+        if: ${{ inputs.app == 'desktop' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo spctl --global-enable || sudo spctl --master-enable || echo "::warning::Gatekeeper was not switched on"
+          python publish/desktop_mac.py --work "$WORK"
+
       # ---- every app alike -----------------------------------------------------------------------------------------
 
       - name: The app's release in apps.yaml, checked as servers read it
@@ -193,6 +205,19 @@ jobs:
               echo "::error::$TAG is published here with other files: a published release is never replaced"
               exit 1
             fi
+            # The Mac files' list too: there on both sides and the same, or on neither.
+            mac=SHA256SUMS-osx-arm64
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$WORK/published-names"
+            if grep -qxF "$mac" "$WORK/published-names"; then
+              gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$mac" --output "$WORK/published-mac-sums"
+              if ! cmp -s "$WORK/published-mac-sums" "$WORK/files/$mac"; then
+                echo "::error::$TAG is published here with other Mac files: a published release is never replaced"
+                exit 1
+              fi
+            elif [ -e "$WORK/files/$mac" ]; then
+              echo "::error::$TAG is published here without the Mac files: a published release is never replaced"
+              exit 1
+            fi
             echo "::notice::$TAG is published here with these files already; going on"
           else
             args=(--title "$title" --notes-file "$WORK/notes.md" --target main)
@@ -212,7 +237,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Publish $APP $VERSION" -m "Approved in the publish environment: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           # The token only for this push (persist-credentials is off).
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           git -c "http.https://github.com/.extraheader=$auth" push origin HEAD:main
           # A push with the job's token starts no workflow, so the app list run is started here. It signs apps.json and
           # the desktop's indexes and puts them on fadenstack.com, in turn with the daily run.

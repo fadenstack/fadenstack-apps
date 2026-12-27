@@ -14,10 +14,26 @@ the private prerelease the desktop's release.yml made on the tag, checks it and 
     (an expired statement still counts here: the app list job signs it anew), its channel is the version's, and every
     package it names for this version is in the release with that size and SHA-256.
 
+A release may also carry the Mac files (any file whose name has "osx-arm64"), built and signed on a Mac and uploaded to
+the same prerelease. With none, everything above is all there is. With any, the whole Mac set is required:
+  - SHA256SUMS-osx-arm64 names exactly the Mac files, and every one matches;
+  - the setup package, the full package and the index releases.<channel>-osx-arm64.json of the version's channel;
+  - no .sig for that index (the feed key never comes to a Mac; the app list job signs it, so what is committed as the
+    index is trusted by every installed app). The index is read strictly: only "Assets", only Velopack's fields, no key
+    twice. Its entries of this version are one Full and perhaps Deltas, under their exact names, each in
+    SHA256SUMS-osx-arm64 with that size and SHA-256. An entry of another version must equal one of the index already
+    committed here for the channel. The committed file is written anew from the checked entries.
+What a Mac says about their signatures and notarisation is checked next, by publish/desktop_mac.py.
+
+With or without Mac files, the only installer (.pkg, .mpkg, .dmg) a prerelease may hold is the checked Mac setup, and
+every .nupkg must be one that an index names for this version.
+
 WORK then holds what the common steps publish (publish/README.md):
   files/      every file of the prerelease: the public release desktop-v<version> in this repository
-  repo/       updates/v1/desktop/<index>: committed here; the app list job signs it and puts it on fadenstack.com
-  entry.json  the release for apps.yaml (the setup and the zip, windows-x64)
+  repo/       updates/v1/desktop/<index> (and the Mac's, written anew from its checked entries): committed here; the app
+              list job signs it and puts it on fadenstack.com
+  entry.json  the release for apps.yaml (the setup and the zip, windows-x64; with Mac files the
+              setup package too, macos-arm64)
   notes.md    the public release's text: the version's section of the desktop's CHANGELOG.md
 """
 
@@ -41,6 +57,8 @@ import desktop_index  # noqa: E402
 SOURCE_REPO = "fadenstack/faden-agent-desktop"
 PUBLIC_DOWNLOADS = "https://github.com/fadenstack/fadenstack-apps/releases/download/"
 PUBLIC_RELEASE = "https://github.com/fadenstack/fadenstack-apps/releases/tag/"
+#: This repository: the committed indexes are below updates/v1/desktop/.
+REPO_ROOT = Path(__file__).resolve().parent.parent
 COSIGN_KEY = Path(__file__).resolve().parent / "keys" / "agents-cosign.pub"
 #: The same public key where people get it (core's keys/agents-cosign.pub; the page's section #signing-key): the release
 #: notes name it, with its SHA-256, in the command that checks a file.
@@ -48,6 +66,35 @@ SIGNING_KEY_URL = "https://fadenstack.com/security/agents-cosign.pub"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 RUNTIME = "win-x64"
 PLATFORM = "windows-x64"
+MAC_RUNTIME = "osx-arm64"
+MAC_PLATFORM = "macos-arm64"
+MAC_SUMS = f"SHA256SUMS-{MAC_RUNTIME}"
+#: The Mac certificates (installer and app), exactly as pkgutil and spctl print them (Apple's have no umlaut).
+MAC_TEAM = "MK48G695FY"
+MAC_SIGNER = f"Developer ID Installer: Emagin8 UG (haftungsbeschrankt) ({MAC_TEAM})"
+MAC_APP_SIGNER = f"Developer ID Application: Emagin8 UG (haftungsbeschrankt) ({MAC_TEAM})"
+#: Installers: of these only the checked Mac setup is ever published.
+_INSTALLERS = (".pkg", ".mpkg", ".dmg")
+#: The supply chain's documents that the desktop's release.yml adds beside each file of SHA256SUMS, after the list is
+#: made (seen on desktop-v0.1.4: SBOM, VEX, provenance and their cosign bundles).
+_SUPPLY_CHAIN = (".cdx.json", ".cdx.json.sigstore.json", ".openvex.json", ".provenance.intoto.json",
+                 ".provenance.sigstore.json", ".sbom.sigstore.json", ".sigstore.json")
+#: What an entry of the Mac index may have. Velopack writes "NotesHTML".
+_ASSET_FIELDS = frozenset({"PackageId", "Version", "Type", "FileName", "SHA1", "SHA256", "Size", "NotesMarkdown",
+                           "NotesHtml", "NotesHTML"})
+#: Files that install or run something: with Mac files, only the checked setup and packages may be of these kinds.
+_MAC_PROGRAMS = (".pkg", ".nupkg", ".dmg", ".zip", ".exe", ".msi", ".tar", ".gz", ".tgz", ".xz", ".command", ".sh")
+
+# The notes' sentences about the Mac files.
+# Writer: wording pending
+NOTES_MAC_PLATFORMS = "Windows and macOS (Apple silicon)"
+# Writer: wording pending
+NOTES_MAC_BUILD = "The Mac files are built on a Mac and signed by Emagin8 UG (haftungsbeschränkt)."
+# Writer: wording pending
+NOTES_MAC_SUMS = f"Check a Mac download against {MAC_SUMS}: in Terminal, `shasum -a 256 <file>`."
+# Writer: wording pending
+NOTES_MAC_SIGNER = ("Check the Mac setup with `pkgutil --check-signature <pkg>` and `spctl --assess --type install -vv <pkg>`: "
+                    f"both print `{MAC_SIGNER}`, and spctl also prints `source=Notarized Developer ID`.")
 
 #: The desktop's versions: x.y.z on the stable channel, x.y.z-preview.N on the preview channel (build-release.ps1 picks
 #: the channel so); PEP 440 reads both (0.1.0-preview.1 is 0.1.0rc1), as core's app list does. Nothing else is published.
@@ -81,6 +128,23 @@ def index_name(version: str) -> str:
     return f"releases.{channel_of(version)}-{RUNTIME}.json"
 
 
+def mac_setup_name(version: str) -> str:
+    return f"Fadenstack.Desktop-{channel_of(version)}-{MAC_RUNTIME}-Setup.pkg"
+
+
+def mac_full_package_name(version: str) -> str:
+    return f"Fadenstack.Desktop-{version}-{channel_of(version)}-{MAC_RUNTIME}-full.nupkg"
+
+
+def mac_index_name(version: str) -> str:
+    return f"releases.{channel_of(version)}-{MAC_RUNTIME}.json"
+
+
+def mac_files(folder: Path) -> list[str]:
+    """The names of the Mac files in *folder*; any one of them means the release must have the whole Mac set."""
+    return sorted(p.name for p in folder.iterdir() if MAC_RUNTIME in p.name.lower())
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as f:
@@ -89,24 +153,24 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def check_sums(src: Path) -> dict[str, str]:
-    """SHA256SUMS of the prerelease: each named file there and matching; returns name to SHA-256."""
-    sums_file = src / "SHA256SUMS"
+def check_sums(src: Path, sums_name: str = "SHA256SUMS") -> dict[str, str]:
+    """SHA256SUMS (or the Mac's list) of the prerelease: each named file there and matching; returns name to SHA-256."""
+    sums_file = src / sums_name
     if not sums_file.is_file():
-        raise StepProblem("the prerelease has no SHA256SUMS")
+        raise StepProblem(f"the prerelease has no {sums_name}")
     sums: dict[str, str] = {}
     for line in sums_file.read_text(encoding="ascii").splitlines():
         if not line.strip():
             continue
         match = _SUM_LINE.fullmatch(line.strip())
         if match is None:
-            raise StepProblem(f"SHA256SUMS has a line that is not '<sha256>  <file>': {line!r}")
+            raise StepProblem(f"{sums_name} has a line that is not '<sha256>  <file>': {line!r}")
         digest, name = match.groups()
         path = src / name
         if not path.is_file():
-            raise StepProblem(f"SHA256SUMS names {name}, which the prerelease does not have")
+            raise StepProblem(f"{sums_name} names {name}, which the prerelease does not have")
         if _sha256(path) != digest:
-            raise StepProblem(f"{name} does not match its SHA-256 in SHA256SUMS")
+            raise StepProblem(f"{name} does not match its SHA-256 in {sums_name}")
         sums[name] = digest
     return sums
 
@@ -128,25 +192,152 @@ def check_index(src: Path, version: str, sums: dict[str, str], now: datetime) ->
         desktop_index.verify(index.read_bytes(), signature.read_bytes(), name, now, allow_expired=True)
     except desktop_index.IndexProblem as exc:
         raise StepProblem(f"{name}: {exc}") from exc
+    check_packages(src, index, version, sums, "SHA256SUMS")
+    return index
+
+
+def version_assets(index: Path, version: str) -> list[dict]:
+    """What the index lists for *version*."""
     try:
         assets = json.loads(index.read_bytes()).get("Assets")
     except (ValueError, AttributeError) as exc:
-        raise StepProblem(f"{name} is not a Velopack index") from exc
+        raise StepProblem(f"{index.name} is not a Velopack index") from exc
     if not isinstance(assets, list):
-        raise StepProblem(f"{name} lists no Assets")
-    mine = [a for a in assets if isinstance(a, dict) and str(a.get("Version", "")) == version]
+        raise StepProblem(f"{index.name} lists no Assets")
+    return [a for a in assets if isinstance(a, dict) and str(a.get("Version", "")) == version]
+
+
+def check_packages(src: Path, index: Path, version: str, sums: dict[str, str], sums_name: str,
+                   *, complete: bool = False) -> list[str]:
+    """Every package the index names for *version* is listed in *sums* with that size and SHA-256 (*complete*: the
+    index must give both); returns their names."""
+    name = index.name
+    mine = version_assets(index, version)
     if not any(a.get("Type") == "Full" for a in mine):
         raise StepProblem(f"{name} has no full package of {version}")
     for asset in mine:
         file = str(asset.get("FileName", ""))
         if not file or Path(file).name != file or file not in sums:
-            raise StepProblem(f"{name} names {file!r} for {version}, which SHA256SUMS does not")
+            raise StepProblem(f"{name} names {file!r} for {version}, which {sums_name} does not")
         path = src / file
+        if complete and (asset.get("Size") is None or not asset.get("SHA256")):
+            raise StepProblem(f"{name} gives no size or no SHA-256 for {file}")
         if asset.get("Size") is not None and asset.get("Size") != path.stat().st_size:
             raise StepProblem(f"{file}: its size is not the one {name} gives")
         if asset.get("SHA256") and str(asset["SHA256"]).lower() != sums[file]:
             raise StepProblem(f"{file}: its SHA-256 is not the one {name} gives")
-    return index
+    return [str(a["FileName"]) for a in mine]
+
+
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict:
+    """A JSON object that says nothing twice: another reader might take the other value."""
+    if len({key.casefold() for key, _ in pairs}) != len(pairs):
+        raise StepProblem(f"an object has a key twice (in any case): {', '.join(repr(k) for k, _ in pairs)}")
+    return dict(pairs)
+
+
+def read_index(index: Path) -> list[dict]:
+    """The entries of a Mac index, read strictly: only "Assets", each entry only Velopack's fields, of its product."""
+    try:
+        data = json.loads(index.read_bytes(), object_pairs_hook=_unique_keys)
+    except StepProblem as exc:
+        raise StepProblem(f"{index.name}: {exc}") from exc
+    except (ValueError, RecursionError) as exc:
+        raise StepProblem(f"{index.name} is not a Velopack index") from exc
+    if not isinstance(data, dict) or set(data) != {"Assets"} or not isinstance(data["Assets"], list):
+        raise StepProblem(f'{index.name} is not a Velopack index: it has exactly the list "Assets"')
+    for asset in data["Assets"]:
+        if not isinstance(asset, dict):
+            raise StepProblem(f"{index.name}: an entry of Assets is not an object")
+        unknown = sorted(set(asset) - _ASSET_FIELDS)
+        if unknown:
+            raise StepProblem(f"{index.name}: an entry has fields it may not have: {', '.join(map(repr, unknown))}")
+        if asset.get("PackageId") != "Fadenstack.Desktop":
+            raise StepProblem(f"{index.name}: an entry is not of Fadenstack.Desktop: {asset.get('PackageId')!r}")
+        if not isinstance(asset.get("Version"), str):
+            raise StepProblem(f"{index.name}: an entry has no Version")
+    return data["Assets"]
+
+
+def check_mac_index(src: Path, version: str, sums: dict[str, str], repo_root: Path) -> list[dict]:
+    """The uploaded Mac index has no signature, and what is committed gets one: every entry must be a package checked
+    here or one that is committed already. Returns the entries."""
+    name = mac_index_name(version)
+    assets = read_index(src / name)
+    committed_file = repo_root / "updates" / "v1" / "desktop" / name
+    # Compared as JSON text, so that 1, 1.0 and true stay apart.
+    committed = {json.dumps(a, sort_keys=True) for a in read_index(committed_file)} if committed_file.is_file() else set()
+    delta = f"Fadenstack.Desktop-{version}-{channel_of(version)}-{MAC_RUNTIME}-delta.nupkg"
+    names = {"Full": mac_full_package_name(version), "Delta": delta}
+    fulls = 0
+    for asset in assets:
+        other = asset["Version"]
+        if other != version:
+            if json.dumps(asset, sort_keys=True) not in committed:
+                raise StepProblem(f"{name} has an entry of {other!r} that the index committed here does not have")
+            continue
+        kind, file = asset.get("Type"), asset.get("FileName")
+        if kind not in ("Full", "Delta"):
+            raise StepProblem(f"{name}: an entry of {version} is neither Full nor Delta: {kind!r}")
+        if file != names[kind]:
+            raise StepProblem(f"{name}: the {kind} package of {version} is {names[kind]}, not {file!r}")
+        fulls += kind == "Full"
+    if fulls != 1:
+        raise StepProblem(f"{name} must name exactly one full package of {version}, {names['Full']}; it names {fulls}")
+    check_packages(src, src / name, version, sums, MAC_SUMS, complete=True)
+    return assets
+
+
+def check_mac(src: Path, version: str, repo_root: Path = REPO_ROOT) -> list[dict] | None:
+    """The Mac files, if the release has any: the whole set and nothing unchecked. Returns their index's entries, or
+    None."""
+    present = mac_files(src)
+    if not present:
+        return None
+    name = mac_index_name(version)
+    indexes = [n for n in present if n.lower().startswith("releases.")]
+    if any(n.lower().endswith(".sig") for n in indexes):
+        raise StepProblem(f"the prerelease has a .sig for the Mac index, which is never made: {', '.join(indexes)}")
+    if indexes != [name]:
+        raise StepProblem(f"the Mac files need the one index {name}; the prerelease has: {', '.join(indexes) or 'none'}")
+    sums = check_sums(src, MAC_SUMS)
+    listed, expected = set(sums), set(present) - {MAC_SUMS}
+    if listed != expected:
+        raise StepProblem(f"{MAC_SUMS} must name exactly the Mac files; missing from it: "
+                          f"{', '.join(sorted(expected - listed)) or 'none'}; not Mac files: "
+                          f"{', '.join(sorted(listed - expected)) or 'none'}")
+    for needed in (mac_setup_name(version), mac_full_package_name(version)):
+        if needed not in sums:
+            raise StepProblem(f"the prerelease has no {needed}")
+    assets = check_mac_index(src, version, sums, repo_root)
+    checked = {mac_setup_name(version), *(a["FileName"] for a in assets if a["Version"] == version)}
+    unchecked = [n for n in present if n.lower().endswith(_MAC_PROGRAMS) and n not in checked]
+    if unchecked:
+        raise StepProblem(f"the prerelease has Mac files nothing checks: {', '.join(unchecked)}")
+    return assets
+
+
+def check_installable(src: Path, version: str, index: Path, mac_assets: list[dict] | None) -> None:
+    """No installer but the checked Mac setup, and no package that no index names for this version."""
+    setups = {mac_setup_name(version)} if mac_assets is not None else set()
+    packages = {a.get("FileName") for a in version_assets(index, version)}
+    packages |= {a["FileName"] for a in mac_assets or [] if a["Version"] == version}
+    unchecked = sorted(p.name for p in src.iterdir()
+                       if (p.name.lower().endswith(_INSTALLERS) and p.name not in setups)
+                       or (p.name.lower().endswith(".nupkg") and p.name not in packages))
+    if unchecked:
+        raise StepProblem(f"the prerelease has installers or packages nothing checks: {', '.join(unchecked)}")
+
+
+def check_accounted(src: Path, sums: dict[str, str], mac: bool) -> None:
+    """Every file of the prerelease is accounted for: named in SHA256SUMS (or, with Mac files, SHA256SUMS-osx-arm64),
+    one of the two lists, or a supply-chain document of a file SHA256SUMS names. Anything else would go public unchecked."""
+    allowed = set(sums) | {"SHA256SUMS"} | {f"{name}{suffix}" for name in sums for suffix in _SUPPLY_CHAIN}
+    if mac:
+        allowed |= set(check_sums(src, MAC_SUMS)) | {MAC_SUMS}
+    stray = sorted(p.name for p in src.iterdir() if p.name not in allowed)
+    if stray:
+        raise StepProblem(f"the prerelease has files that no checksum list accounts for: {', '.join(stray)}")
 
 
 def run_cosign(key: Path, bundle: Path, file: Path) -> None:
@@ -201,7 +392,8 @@ def without_closing(section: str) -> str:
 
 
 def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, severity: str, today: str, now: datetime,
-           verify_blob: Callable[[Path, Path], None], key_sha256: str, changelog: str = "") -> dict:
+           verify_blob: Callable[[Path, Path], None], key_sha256: str, changelog: str = "",
+           repo_root: Path = REPO_ROOT) -> dict:
     """Checks the downloaded prerelease in *src* and writes files/, repo/, entry.json and notes.md into *work*;
     *key_sha256* is the SHA-256 of the cosign public key the files were checked with, for the notes."""
     if not _SHA256.fullmatch(key_sha256):
@@ -215,6 +407,9 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
     sums = check_sums(src)
     index = check_index(src, version, sums, now)
     check_signatures(src, version, verify_blob)
+    mac_assets = check_mac(src, version, repo_root)
+    check_installable(src, version, index, mac_assets)
+    check_accounted(src, sums, mac_assets is not None)
 
     files = work / "files"
     files.mkdir(parents=True)
@@ -224,10 +419,14 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
     repo = work / "repo" / "updates" / "v1" / "desktop"
     repo.mkdir(parents=True)
     shutil.copy2(index, repo / index.name)
+    if mac_assets is not None:
+        # Not the uploaded bytes: only what was checked, so no other reader can find more in them.
+        (repo / mac_index_name(version)).write_text(json.dumps({"Assets": mac_assets}, indent=2) + "\n",
+                                                    encoding="utf-8", newline="\n")
 
-    def file_entry(name: str, kind: str) -> dict:
+    def file_entry(name: str, kind: str, platform: str = PLATFORM) -> dict:
         path = src / name
-        return {"platform": PLATFORM, "kind": kind, "url": f"{PUBLIC_DOWNLOADS}{tag}/{name}", "sha256": _sha256(path),
+        return {"platform": platform, "kind": kind, "url": f"{PUBLIC_DOWNLOADS}{tag}/{name}", "sha256": _sha256(path),
                 "size": path.stat().st_size}
 
     entry = {
@@ -239,19 +438,23 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
         "notes_url": f"{PUBLIC_RELEASE}{tag}",
         "files": [file_entry(setup_name(version), "setup"), file_entry(zip_name(version), "portable")],
     }
+    if mac_assets is not None:
+        entry["files"].append(file_entry(mac_setup_name(version), "setup", MAC_PLATFORM))
     (work / "entry.json").write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8", newline="\n")
     section = without_closing(changelog_section(changelog, version))
-    notes = [f"Fadenstack desktop agent {version} for Windows.", ""]
+    platforms = NOTES_MAC_PLATFORMS if mac_assets is not None else "Windows"
+    notes = [f"Fadenstack desktop agent {version} for {platforms}.", ""]
     if section:
         notes += [section, ""]
     notes += [
-        "Check a download against SHA256SUMS: in PowerShell, `Get-FileHash <file>`. The setup, the zip and the full "
-        "package are signed with cosign (`<file>.sigstore.json`) with Fadenstack's public key, "
+        f"Check a {'Windows ' if mac_assets is not None else ''}download against SHA256SUMS: in PowerShell, `Get-FileHash <file>`. "
+        f"The {'Windows ' if mac_assets is not None else ''}setup, the zip and the full package are signed with cosign (`<file>.sigstore.json`) with Fadenstack's public key, "
         f"{SIGNING_KEY_URL} (SHA-256 `{key_sha256}`). Check a file with "
         f"`cosign verify-blob --key {SIGNING_KEY_URL} --bundle <file>.sigstore.json --insecure-ignore-tlog=true <file>`: "
         "it says `Verified OK`. The signatures are not in Sigstore's public log, hence `--insecure-ignore-tlog=true`. "
         "The SBOMs and the vulnerability report are beside them.",
         "",
+        *([f"{NOTES_MAC_BUILD} {NOTES_MAC_SUMS} {NOTES_MAC_SIGNER}", ""] if mac_assets is not None else []),
         "Download page: https://fadenstack.com/agents/desktop/",
         "",
         # Every release's notes end with where to report a vulnerability and where to get help (Compliance, 5 Dec 2026).

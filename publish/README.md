@@ -132,10 +132,38 @@ It exits non-zero on any check that fails; nothing is published then. The common
 - the index `releases.<channel>-win-x64.json` carries the tag run's signature with a key the app trusts, and every package
   it names for the version is there with its size and SHA-256.
 
+**The Mac files** are optional per release. They are built and signed on a Mac and uploaded to the same prerelease:
+`Fadenstack.Desktop-<channel>-osx-arm64-Setup.pkg`, `...-<version>-<channel>-osx-arm64-full.nupkg` (and `-delta.nupkg`),
+`releases.<channel>-osx-arm64.json` without a `.sig` (the feed key never comes to the Mac; the app list run signs the
+index), perhaps an SBOM with `osx-arm64` in its name, and `SHA256SUMS-osx-arm64` naming exactly these. The private
+repository's `SHA256SUMS` stays as it is. A release with any file named `osx-arm64` needs the whole set.
+
+The app list run signs whatever index is committed, and every installed app trusts that signature. So the uploaded Mac
+index is read strictly (only `Assets`, only Velopack's fields, no key twice):
+- its entries of this version are one `Full` and perhaps `Delta`s, under their exact names, listed with size and SHA-256;
+- an entry of another version must equal one in the index already committed here for that channel;
+- the committed file is written anew from the checked entries, not copied.
+
+With or without Mac files, the only installer (`.pkg`, `.mpkg`, `.dmg`) a prerelease may hold is the checked Mac setup,
+and every `.nupkg` must be one that an index names for this version.
+
+`publish/desktop_mac.py` then checks, on the job's macOS runner, the bytes that get published:
+- every file's SHA-256 against `SHA256SUMS-osx-arm64`;
+- the full package: only the app under `lib/app/` and the package's metadata, no name two readers could take differently;
+  its `.nuspec` says `Fadenstack.Desktop` in this version;
+- the app in the full package and the one app the `.pkg` installs: `Info.plist` says `com.fadenstack.desktop` in this
+  version (`FadenstackVersion`, and `CFBundleShortVersionString` as its `x.y.z`);
+- the `.pkg`: signed by our Developer ID Installer certificate, stapled, and accepted by Gatekeeper as notarised;
+- the app in the full package: `codesign` accepts it and every program in `Contents/MacOS` against the requirement of our
+  Team ID, every program has the hardened runtime, and the app is stapled and accepted by Gatekeeper as notarised, from
+  our Developer ID Application certificate.
+
+An answer from a runner with Gatekeeper switched off fails.
+
 It lays out:
 - every file of the prerelease, for the public release;
-- the index, for `updates/v1/desktop/`;
-- the setup and the zip, for the app list.
+- the index (and the Mac's), for `updates/v1/desktop/`;
+- the setup and the zip, and the Mac setup package if there is one, for the app list.
 
 `publish/desktop_index.py` signs and checks the index as the app does (ES256, the statement of `FeedSignature`). A run
 from the C# side (`tools/release/feed-sign.cs verify`) and from this side agree; the tests check the rest.

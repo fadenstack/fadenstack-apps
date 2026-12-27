@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
+import os
+import plistlib
 import sys
+import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -18,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app_entry  # noqa: E402
 import desktop  # noqa: E402
 import desktop_index  # noqa: E402
+import desktop_mac  # noqa: E402
 
 NOW = datetime(2026, 12, 1, 9, 0, 0, tzinfo=UTC)
 VERSION = "0.0.1-preview.1"  # the rehearsal's: below every real release
@@ -157,6 +162,7 @@ def prerelease(folder: Path, key: ec.EllipticCurvePrivateKey, *, extra: dict[str
 
 def run_layout(src: Path, work: Path, verified: list[str] | None = None, **kwargs) -> dict:
     seen = verified if verified is not None else []
+    kwargs.setdefault("repo_root", work.parent / "repository")  # nothing committed unless a test puts it there
     return desktop.layout(src, work, TAG, VERSION, summary=kwargs.pop("summary", ""), severity="normal",
                           today="2026-12-01", now=NOW, verify_blob=lambda bundle, file: seen.append(file.name),
                           key_sha256=kwargs.pop("key_sha256", KEY_SHA256), **kwargs)
@@ -284,3 +290,566 @@ def test_the_notes_never_name_a_key_hash_that_is_not_one(tmp_path, key, key_sha2
     with pytest.raises(ValueError, match="key_sha256"):
         run_layout(prerelease(tmp_path / "src", key), tmp_path / "work", key_sha256=key_sha256)
     assert not (tmp_path / "work" / "files").exists()
+
+
+# ---- the Mac files ------------------------------------------------------------------------------------------------------
+
+
+MAC_PKG = desktop.mac_setup_name(VERSION)
+MAC_FULL = desktop.mac_full_package_name(VERSION)
+MAC_INDEX = desktop.mac_index_name(VERSION)
+MAC_DELTA = f"Fadenstack.Desktop-{VERSION}-preview-osx-arm64-delta.nupkg"
+MAC_SBOM = "sbom-osx-arm64.cdx.json"
+
+
+def info_plist(fmt=plistlib.FMT_XML, **changes: str) -> bytes:
+    info = {"CFBundleIdentifier": "com.fadenstack.desktop", "FadenstackVersion": VERSION,
+            "CFBundleShortVersionString": "0.0.1", **changes}
+    return plistlib.dumps(info, fmt=fmt)
+
+
+def nuspec(package_id: str = "Fadenstack.Desktop", version: str = VERSION) -> bytes:
+    return (f'<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://schemas.microsoft.com/packaging/2010/07/'
+            f'nuspec.xsd"><metadata><id>{package_id}</id><version>{version}</version></metadata></package>').encode()
+
+
+def nupkg(entries: dict[str, tuple[bytes, int]] | None = None, *, more: dict[str, tuple[bytes, int]] | None = None) -> bytes:
+    """A small full package: an app tree with two programs, a data file and a link, as vpk lays it out."""
+    entries = entries or {
+        "lib/app/Contents/MacOS/Faden.Desktop": (b"program", 0o755),
+        "lib/app/Contents/MacOS/UpdateMac": (b"updater", 0o755),
+        "lib/app/Contents/MacOS/Faden.Alias.__symlink": (b"Faden.Desktop", 0o777),
+        "lib/app/Contents/Info.plist": (info_plist(), 0o644),
+        "Fadenstack.Desktop.nuspec": (nuspec(), 0o644),
+        "[Content_Types].xml": (b"<Types/>", 0o644),
+        "_rels/.rels": (b"<Relationships/>", 0o644),
+        "package/services/metadata/core-properties/1.psmdcp": (b"<coreProperties/>", 0o644),
+    }
+    entries = {**entries, **(more or {})}
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, (data, mode) in entries.items():
+            info = zipfile.ZipInfo(name)
+            info.external_attr = (0o100000 | mode) << 16
+            archive.writestr(info, data)
+    return buffer.getvalue()
+
+
+def mac_asset(package: bytes, **changes) -> dict:
+    return {"PackageId": "Fadenstack.Desktop", "Version": VERSION, "Type": "Full", "FileName": MAC_FULL,
+            "SHA256": _sha(package).upper(), "Size": len(package), **changes}
+
+
+def mac_index(package: bytes, *more: dict) -> bytes:
+    return json.dumps({"Assets": [mac_asset(package), *more]}).encode()
+
+
+def add_mac(src: Path, *, drop: tuple[str, ...] = (), change: dict[str, bytes] | None = None,
+            unlisted: dict[str, bytes] | None = None, package: bytes | None = None) -> Path:
+    """The Mac files as they are uploaded to the prerelease; *change* before SHA256SUMS-osx-arm64 is made."""
+    package = package or nupkg()
+    files = {MAC_PKG: b"installer", MAC_FULL: package, MAC_INDEX: mac_index(package), MAC_SBOM: b"{}"}
+    files.update(change or {})
+    for name in drop:
+        del files[name]
+    for name, data in {**files, **(unlisted or {})}.items():
+        (src / name).write_bytes(data)
+    (src / desktop.MAC_SUMS).write_text("".join(f"{_sha(d)}  {n}\n" for n, d in sorted(files.items())), encoding="ascii")
+    return src
+
+
+def test_a_release_with_mac_files_is_laid_out_with_them(tmp_path, key):
+    src = add_mac(prerelease(tmp_path / "src", key))
+
+    entry = run_layout(src, tmp_path / "work")
+
+    work = tmp_path / "work"
+    assert sorted(p.name for p in (work / "files").iterdir()) == sorted(p.name for p in src.iterdir())
+    assert sorted(p.name for p in (work / "repo" / "updates" / "v1" / "desktop").iterdir()) == \
+        [MAC_INDEX, desktop.index_name(VERSION)]
+    assert [(f["platform"], f["kind"]) for f in entry["files"]] == \
+        [("windows-x64", "setup"), ("windows-x64", "portable"), ("macos-arm64", "setup")]
+    assert entry["files"][2] == {"platform": "macos-arm64", "kind": "setup", "sha256": _sha(b"installer"), "size": 9,
+                                 "url": f"{desktop.PUBLIC_DOWNLOADS}{TAG}/{MAC_PKG}"}
+    notes = (work / "notes.md").read_text(encoding="utf-8")
+    assert notes.startswith(f"Fadenstack desktop agent {VERSION} for Windows and macOS (Apple silicon).\n")
+    assert "Check a Windows download against SHA256SUMS:" in notes
+    assert "The Windows setup, the zip and the full package are signed with cosign" in notes
+    assert "SHA256SUMS-osx-arm64" in notes and "`shasum -a 256 <file>`" in notes
+    assert "`pkgutil --check-signature <pkg>`" in notes and "`spctl --assess --type install -vv <pkg>`" in notes
+    # the certificate's spelling only as what the tools print, the publisher's name in prose with the umlaut
+    assert "`Developer ID Installer: Emagin8 UG (haftungsbeschrankt) (MK48G695FY)`" in notes
+    assert "signed by Emagin8 UG (haftungsbeschränkt)." in notes
+    assert notes.count("haftungsbeschrankt") == 1 and notes.count("haftungsbeschränkt") == 1
+    assert "attestation" not in notes
+
+
+def test_the_notes_of_a_windows_only_release_say_nothing_of_a_mac(tmp_path, key):
+    run_layout(prerelease(tmp_path / "src", key), tmp_path / "work")
+
+    notes = (tmp_path / "work" / "notes.md").read_text(encoding="utf-8")
+    assert notes.startswith(f"Fadenstack desktop agent {VERSION} for Windows.\n")
+    assert "Check a download against SHA256SUMS:" in notes and "The setup, the zip and the full package" in notes
+    assert "Mac" not in notes and "Emagin8" not in notes
+
+
+@pytest.mark.parametrize("how, problem", [
+    ("no_pkg", "has no .*Setup.pkg"),
+    ("no_nupkg", "has no .*full.nupkg"),
+    ("no_index", "need the one index"),
+    ("no_sums", "has no SHA256SUMS-osx-arm64"),
+    ("index_names_unlisted", "which SHA256SUMS-osx-arm64 does not"),
+    ("index_wrong_sha", "its SHA-256 is not the one"),
+    ("index_wrong_size", "its size is not the one"),
+    ("index_without_sha", "gives no size or no SHA-256"),
+    ("file_changed", "does not match its SHA-256"),
+    ("sig", "never made"),
+    ("two_channels", "need the one index"),
+    ("wrong_channel", "need the one index"),
+    ("unlisted", "must name exactly the Mac files"),
+    ("sums_names_windows_file", "not Mac files: THIRD-PARTY"),
+    ("second_pkg", "nothing checks"),
+    ("unnamed_nupkg", "nothing checks"),
+])
+def test_a_mac_set_that_is_not_right_is_refused(tmp_path, key, how, problem):
+    src = prerelease(tmp_path / "src", key)
+    stable_index = "releases.stable-osx-arm64.json"
+    package = nupkg()
+    asset = json.loads(mac_index(package))["Assets"][0]
+    options: dict = {
+        "no_pkg": {"drop": (MAC_PKG,)},
+        "no_nupkg": {"drop": (MAC_FULL,)},
+        "no_index": {"drop": (MAC_INDEX,)},
+        "index_names_unlisted": {"change": {MAC_INDEX: mac_index(package, {**asset, "Type": "Delta",
+                                                                           "FileName": MAC_DELTA})}},
+        "index_wrong_sha": {"change": {MAC_INDEX: mac_index(b"x" * len(package))}},
+        "index_wrong_size": {"change": {MAC_INDEX: json.dumps({"Assets": [{**asset, "Size": 1}]}).encode()}},
+        "index_without_sha": {"change": {MAC_INDEX: json.dumps({"Assets": [{**asset, "SHA256": ""}]}).encode()}},
+        "sig": {"change": {f"{MAC_INDEX}.sig": b"{}"}},
+        "two_channels": {"change": {stable_index: b"{}"}},
+        "wrong_channel": {"drop": (MAC_INDEX,), "change": {stable_index: mac_index(package)}},
+        "unlisted": {"unlisted": {"notes-osx-arm64.txt": b"?"}},
+        "second_pkg": {"change": {"Fadenstack.Desktop-stable-osx-arm64-Setup.pkg": b"other"}},
+        "unnamed_nupkg": {"change": {"Fadenstack.Desktop-0.0.0-preview-osx-arm64-full.nupkg": b"old"}},
+    }.get(how, {})
+    add_mac(src, package=package, **options)
+    if how == "no_sums":
+        (src / desktop.MAC_SUMS).unlink()
+    elif how == "file_changed":
+        (src / MAC_PKG).write_bytes(b"another installer")
+    elif how == "sums_names_windows_file":
+        with (src / desktop.MAC_SUMS).open("a", encoding="ascii") as sums:
+            sums.write(f"{_sha(b'notices')}  THIRD-PARTY-NOTICES.txt\n")
+
+    with pytest.raises(desktop.StepProblem, match=problem):
+        run_layout(src, tmp_path / "work")
+    assert not (tmp_path / "work" / "files").exists()
+
+
+def test_a_mac_checksum_list_alone_asks_for_the_whole_set(tmp_path, key):
+    src = prerelease(tmp_path / "src", key)
+    (src / desktop.MAC_SUMS).write_text("", encoding="ascii")
+
+    with pytest.raises(desktop.StepProblem, match="need the one index"):
+        run_layout(src, tmp_path / "work")
+
+
+SIGNER = "Developer ID Installer: Emagin8 UG (haftungsbeschrankt) (MK48G695FY)"
+APP_SIGNER = "Developer ID Application: Emagin8 UG (haftungsbeschrankt) (MK48G695FY)"
+REQUIREMENT = '=anchor apple generic and certificate leaf[subject.OU] = "MK48G695FY"'
+GOOD = {
+    "pkgutil": f'Package "x.pkg":\n   Status: signed\n   Certificate Chain:\n    1. {SIGNER}\n       Expires: 2030\n',
+    "stapler": "The validate action worked!\n",
+    "install": f"x.pkg: accepted\nsource=Notarized Developer ID\norigin={SIGNER}\n",
+    "execute": f"Fadenstack.app: accepted\nsource=Notarized Developer ID\norigin={APP_SIGNER}\n",
+    "verify": "",
+    "verify_program": "",
+    "expand": "",
+    "display": "CodeDirectory v=20500 size=646 flags=0x10000(runtime) hashes=9+7\nTeamIdentifier=MK48G695FY\n",
+}
+
+
+IN_PAYLOAD = "Fadenstack.Desktop.pkg/Payload/Fadenstack.app/Contents/"
+
+
+def payload() -> dict[str, bytes]:
+    """What `pkgutil --expand-full` leaves of a distribution package with one component; the app has a helper app."""
+    return {
+        "Distribution": b"<installer-gui-script/>",
+        "Fadenstack.Desktop.pkg/PackageInfo": b"<pkg-info/>",
+        IN_PAYLOAD + "Info.plist": info_plist(plistlib.FMT_BINARY),
+        IN_PAYLOAD + "MacOS/Faden.Desktop": b"program",
+        IN_PAYLOAD + "Helpers/Helper.app/Contents/Info.plist": info_plist(CFBundleIdentifier="com.example.helper"),
+    }
+
+
+class FakeMac:
+    """The macOS tools: what each prints, or an exit code; records what it was asked."""
+
+    def __init__(self, payload_files: dict[str, bytes] | None = None, **answers):
+        self.payload = payload() if payload_files is None else payload_files
+        self.answers = {**GOOD, **answers}
+        self.calls: list[list[str]] = []
+        self.seen: dict[str, object] = {}
+
+    def __call__(self, args: list[str]) -> tuple[int, str]:
+        self.calls.append(args)
+        if args[0] == "xcrun":
+            tool = "stapler"
+        elif args[0] == "spctl":
+            tool = args[args.index("--type") + 1]
+        elif args[0] == "codesign":
+            tool = "display" if "--display" in args else "verify" if "--deep" in args else "verify_program"
+        elif args[:2] == ["pkgutil", "--expand-full"]:
+            tool = "expand"
+            expanded = Path(args[-1])
+            assert not expanded.exists()  # as pkgutil asks
+            for name, data in self.payload.items():
+                (expanded / name).parent.mkdir(parents=True, exist_ok=True)
+                (expanded / name).write_bytes(data)
+        else:
+            tool = args[0]
+        if tool == "verify":
+            app = Path(args[-1])
+            self.seen = {"link": os.readlink(app / "Contents/MacOS/Faden.Alias"),
+                         "executable": os.access(app / "Contents/MacOS/Faden.Desktop", os.X_OK),
+                         "plist_executable": os.access(app / "Contents/Info.plist", os.X_OK)}
+        answer = self.answers[tool]
+        return (answer, "failed") if isinstance(answer, int) else (0, answer)
+
+
+@pytest.fixture
+def mac_work(tmp_path, key) -> Path:
+    run_layout(add_mac(prerelease(tmp_path / "src", key)), tmp_path / "work")
+    return tmp_path / "work"
+
+
+def test_the_mac_check_passes_and_unpacks_the_app_as_the_updater_does(mac_work):
+    mac = FakeMac()
+
+    line = desktop_mac.check(mac_work, mac, mac_work.parent / "repository")
+
+    assert "2 program(s)" in line and "1 package(s)" in line
+    assert mac.seen == {"link": "Faden.Desktop", "executable": True, "plist_executable": False}
+    assert [c[0] for c in mac.calls] == ["pkgutil", "xcrun", "spctl", "pkgutil", "codesign", "codesign", "codesign",
+                                         "codesign", "codesign", "xcrun", "spctl"]
+    # our Developer ID is codesign's own question, the requirement one argument
+    verifies = [c for c in mac.calls if "--verify" in c]
+    assert len(verifies) == 3 and all(c[-3:-1] == ["-R", REQUIREMENT] and "--strict" in c for c in verifies)
+    # the programs only, not the link
+    assert [Path(c[-1]).name for c in mac.calls if "--display" in c] == ["Faden.Desktop", "UpdateMac"]
+    assert mac.calls[0][-1] == str(mac_work / "files" / MAC_PKG)
+
+
+def test_the_mac_check_unpacks_the_full_package_only(tmp_path, key):
+    package = nupkg()
+    delta = b"only differences"
+    delta_name = MAC_FULL.replace("-full.nupkg", "-delta.nupkg")
+    index = mac_index(package, {"PackageId": "Fadenstack.Desktop", "Version": VERSION, "Type": "Delta",
+                                "FileName": delta_name, "SHA256": _sha(delta).upper(), "Size": len(delta)})
+    src = add_mac(prerelease(tmp_path / "src", key), change={MAC_INDEX: index, delta_name: delta}, package=package)
+    run_layout(src, tmp_path / "work")
+    mac = FakeMac()
+
+    line = desktop_mac.check(tmp_path / "work", mac, tmp_path / "repository")
+
+    assert "1 package(s)" in line
+    assert not any(delta_name in arg for call in mac.calls for arg in call)
+
+
+OFF = "override=security disabled\n"
+
+
+@pytest.mark.parametrize("answers, problem", [
+    ({"pkgutil": GOOD["pkgutil"].replace("MK48G695FY", "AAAAAAAAAA")}, "is not signed by"),
+    ({"pkgutil": GOOD["pkgutil"].replace("beschrankt", "beschränkt")}, "is not signed by"),
+    ({"pkgutil": GOOD["pkgutil"].replace("1. ", "2. ")}, "is not signed by"),
+    ({"pkgutil": 1}, "signature of .* failed"),
+    ({"install": GOOD["install"] + OFF}, "overridden"),
+    ({"execute": GOOD["execute"] + OFF}, "overridden"),
+    ({"install": f"x.pkg: accepted\norigin={SIGNER}\n"}, "not 'source=Notarized Developer ID'"),
+    ({"execute": "x: accepted\nsource=Developer ID\n"}, "not 'source=Notarized Developer ID'"),
+    ({"install": "x.pkg: accepted\nsource=Notarized Developer ID\norigin=Developer ID Installer: Other\n"},
+     "origin is not"),
+    ({"execute": 3}, "Gatekeeper on Fadenstack.app failed"),
+    ({"stapler": 65}, "ticket of .* failed"),
+    ({"verify": 1}, "signature of the app .* failed"),
+    ({"display": GOOD["display"].replace("MK48G695FY", "AAAAAAAAAA")}, "not signed by MK48G695FY"),
+    ({"display": GOOD["display"].replace("(runtime)", "(none)")}, "lacks the hardened runtime"),
+    ({"display": GOOD["display"] + "TeamIdentifier=AAAAAAAAAA\n"}, "not signed by MK48G695FY"),
+    ({"display": "TeamIdentifier=MK48G695FY\n" + GOOD["display"]}, "not signed by MK48G695FY"),
+    ({"display": GOOD["display"] + "CodeDirectory v=1 flags=0x0(none)\n"}, "lacks the hardened runtime"),
+    ({"verify_program": 3}, "signature of Faden.Desktop failed"),
+    ({"expand": 1}, "Unpacking .* failed"),
+    ({"execute": GOOD["execute"].replace("MK48G695FY", "AAAAAAAAAA")}, "origin is not Developer ID Application"),
+    ({"execute": GOOD["execute"] + "origin=Developer ID Application: Other\n"}, "origin is not"),
+])
+def test_the_mac_check_fails_on(mac_work, answers, problem):
+    with pytest.raises(desktop.StepProblem, match=problem):
+        desktop_mac.check(mac_work, FakeMac(**answers), mac_work.parent / "repository")
+
+
+def test_the_mac_check_reads_no_file_whose_sha_256_is_not_the_listed_one(mac_work):
+    (mac_work / "files" / MAC_PKG).write_bytes(b"changed")
+    mac = FakeMac()
+
+    with pytest.raises(desktop.StepProblem, match="does not match its SHA-256"):
+        desktop_mac.check(mac_work, mac, mac_work.parent / "repository")
+    assert mac.calls == []
+
+
+def test_the_mac_check_has_nothing_to_do_without_mac_files(tmp_path, key, capsys):
+    run_layout(prerelease(tmp_path / "src", key), tmp_path / "work")
+
+    assert desktop_mac._main(["--work", str(tmp_path / "work")]) == 0
+    assert "no Mac files" in capsys.readouterr().out
+    # but a missing files/ is no pass
+    assert desktop_mac._main(["--work", str(tmp_path / "nothing")]) == 1
+
+
+@pytest.mark.parametrize("entries", [
+    {"lib/app/../../out": (b"x", 0o644)},
+    {"lib/app/Contents/out.__symlink": (b"../../..", 0o777)},
+    {"lib/app/Contents/abs.__symlink": (b"/etc", 0o777)},
+    {"lib/app/a.__symlink": (b".", 0o777), "lib/app/a/b.__symlink": (b"..", 0o777)},
+    {"lib/app/a.__symlink": (b"Contents", 0o777), "lib/app/a/file": (b"x", 0o644)},
+])
+def test_a_package_cannot_write_or_link_outside_the_app(tmp_path, entries):
+    package = tmp_path / "p.nupkg"
+    package.write_bytes(nupkg({**entries, "Fadenstack.Desktop.nuspec": (nuspec(), 0o644)}))
+
+    with pytest.raises(desktop.StepProblem,
+                       match="outside the app|not plain|cannot be unpacked|two entries for one name"):
+        desktop_mac.expand_package(package, tmp_path / "deep" / "er" / "Fadenstack.app")
+    assert not (tmp_path / "deep" / "out").exists()
+
+
+# ---- the Mac index is signed later: only checked entries get there ------------------------------------------------------
+
+
+def commit_index(root: Path, *assets: dict) -> None:
+    folder = root / "updates" / "v1" / "desktop"
+    folder.mkdir(parents=True)
+    (folder / MAC_INDEX).write_text(json.dumps({"Assets": list(assets)}), encoding="utf-8")
+
+
+def older(version: str = "0.0.0-preview.9", **changes) -> dict:
+    name = f"Fadenstack.Desktop-{version}-preview-osx-arm64-full.nupkg"
+    return mac_asset(b"older", **{"Version": version, "FileName": name, **changes})
+
+
+def mac_release(tmp_path: Path, key, index: bytes, **kwargs) -> Path:
+    package = kwargs.pop("package", None) or nupkg()
+    return add_mac(prerelease(tmp_path / "src", key), package=package, change={MAC_INDEX: index, **kwargs})
+
+
+def refused(tmp_path: Path, src: Path, problem: str) -> None:
+    with pytest.raises(desktop.StepProblem, match=problem):
+        run_layout(src, tmp_path / "work")
+    assert not (tmp_path / "work" / "files").exists() and not (tmp_path / "work" / "repo").exists()
+
+
+def test_the_committed_mac_index_is_written_from_the_checked_entries(tmp_path, key):
+    package = nupkg()
+    delta = mac_asset(b"delta", Type="Delta", FileName=MAC_DELTA)
+    full = mac_asset(package, NotesMarkdown="Neu: \u00e4", NotesHTML="<p>Neu</p>", SHA1="AB")
+    commit_index(tmp_path / "repository", older())
+    uploaded = b"\xef\xbb\xbf" + json.dumps({"Assets": [full, older(), delta]}).encode() + b"\r\n"
+    src = mac_release(tmp_path, key, uploaded, package=package, **{MAC_DELTA: b"delta"})
+
+    run_layout(src, tmp_path / "work")
+
+    written = (tmp_path / "work" / "repo" / "updates" / "v1" / "desktop" / MAC_INDEX).read_bytes()
+    assert written == (json.dumps({"Assets": [full, older(), delta]}, indent=2) + "\n").encode("utf-8")
+    assert (tmp_path / "work" / "files" / MAC_INDEX).read_bytes() == uploaded
+
+
+@pytest.mark.parametrize("committed, entry", [
+    (None, older()),
+    (older(), older("9.0.0")),
+    (older(), older("9.0.0", FileName="https://example.com/evil.nupkg")),
+    (older(), older(FileName="https://example.com/evil.nupkg")),
+    (older(), older(Size=5.0)),
+    (older(), older(NotesMarkdown="new text")),
+])
+def test_an_entry_of_another_version_must_be_committed_already(tmp_path, key, committed, entry):
+    if committed:
+        commit_index(tmp_path / "repository", committed)
+    package = nupkg()
+
+    refused(tmp_path, mac_release(tmp_path, key, mac_index(package, entry), package=package), "committed here does not have")
+
+
+@pytest.mark.parametrize("change, problem", [
+    ({"Type": "full"}, "neither Full nor Delta"),
+    ({"Type": "Portable"}, "neither Full nor Delta"),
+    ({"Type": None}, "neither Full nor Delta"),
+    ({"Type": "Delta"}, "the Delta package of .* is"),
+    ({"FileName": "https://example.com/" + MAC_FULL}, "the Full package of .* is"),
+    ({"PackageId": "Fadenstack.Office"}, "not of Fadenstack.Desktop"),
+    ({"Url": "https://example.com"}, "fields it may not have"),
+    ({"filename": "x.nupkg"}, "fields it may not have|a key twice"),
+    ({"Version": 1}, "has no Version"),
+])
+def test_an_entry_of_this_version_is_exactly_a_checked_package(tmp_path, key, change, problem):
+    package = nupkg()
+    index = json.dumps({"Assets": [mac_asset(package, **change)]}).encode()
+
+    refused(tmp_path, mac_release(tmp_path, key, index, package=package), problem)
+
+
+@pytest.mark.parametrize("how, problem", [
+    ("two_fulls", "exactly one full package"),
+    ("no_full", "exactly one full package"),
+    ("delta_name", "the Delta package of .* is"),
+    ("top_key", "exactly the list"),
+    ("not_an_object", "not an object"),
+    ("key_twice", "a key twice"),
+    ("key_in_another_case", "a key twice"),
+    ("assets_twice", "a key twice"),
+    ("not_json", "not a Velopack index"),
+])
+def test_a_mac_index_that_could_be_read_two_ways_is_refused(tmp_path, key, how, problem):
+    package = nupkg()
+    asset = json.dumps(mac_asset(package))
+    delta = mac_asset(b"delta", Type="Delta", FileName=MAC_DELTA)
+    index = {
+        "two_fulls": f'{{"Assets": [{asset}, {asset}]}}',
+        "no_full": json.dumps({"Assets": [delta]}),
+        "delta_name": mac_index(package, {**delta, "FileName": "other-osx-arm64-delta.nupkg"}).decode(),
+        "top_key": f'{{"Assets": [{asset}], "More": []}}',
+        "not_an_object": f'{{"Assets": [{asset}, "x"]}}',
+        "key_twice": f'{{"Assets": [{{"FileName": "evil", {asset[1:]}]}}',
+        "key_in_another_case": f'{{"Assets": [{{"filename": "evil", {asset[1:]}]}}',
+        "assets_twice": f'{{"Assets": [], "Assets": [{asset}]}}',
+        "not_json": "[" * 100000,
+    }[how].encode()
+
+    refused(tmp_path, mac_release(tmp_path, key, index, package=package, **{MAC_DELTA: b"delta"}), problem)
+
+
+def test_a_delta_goes_only_with_a_full_package_whose_app_is_checked(tmp_path, key):
+    package = nupkg()
+    index = mac_index(package, mac_asset(b"delta", Type="Delta", FileName=MAC_DELTA))
+    src = mac_release(tmp_path, key, index, package=package, **{MAC_DELTA: b"delta"})
+    run_layout(src, tmp_path / "work")
+
+    with pytest.raises(desktop.StepProblem, match="signature of the app .* failed"):
+        desktop_mac.check(tmp_path / "work", FakeMac(verify=3), tmp_path / "repository")
+
+
+@pytest.mark.parametrize("name", ["Extra.pkg", "Extra.MPKG", "Extra.dmg"])
+@pytest.mark.parametrize("with_mac", [False, True])
+def test_an_installer_nothing_checks_is_refused(tmp_path, key, name, with_mac):
+    src = prerelease(tmp_path / "src", key, extra={name: b"?"})
+    if with_mac:
+        add_mac(src)
+
+    refused(tmp_path, src, f"nothing checks: {name}")
+
+
+def test_a_package_no_index_names_is_refused(tmp_path, key):
+    src = prerelease(tmp_path / "src", key, extra={"Other.nupkg": b"?"})
+
+    refused(tmp_path, src, "nothing checks: Other.nupkg")
+
+
+# ---- what is in the packages -------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("entry, problem", [
+    ("tools/x", "neither the app nor package metadata"),
+    ("evil.exe", "neither the app nor package metadata"),
+    ("sub/x.nuspec", "neither the app nor package metadata"),
+    ("Lib/app/Contents/MacOS/Faden.Desktop", "not under lib/app/"),
+    ("lib/App/x", "not under lib/app/"),
+    ("lib/other", "not under lib/app/"),
+    ("lib\\app\\x", "backslash"),
+    ("lib/app/a\nb", "control character"),
+    ("lib/app/a\x7f", "control character"),
+    ("lib/app/./x", "not plain"),
+    ("lib/app//x", "not plain"),
+    ("lib/app/Contents/info.plist", "two entries for one name"),
+    ("lib/app/contents/x", "two entries for one name"),
+    ("lib/app/Contents/MacOS", "two entries for one name"),
+    ("lib/app/Contents/MacOS/Faden.Alias", "two entries for one name"),
+    ("lib/app/x.__SYMLINK", "another spelling"),
+    ("Second.nuspec", "2 .nuspec files"),
+])
+def test_a_package_with_an_entry_two_readers_could_take_differently_is_refused(tmp_path, entry, problem):
+    package = tmp_path / "p.nupkg"
+    package.write_bytes(nupkg(more={entry: (b"x", 0o644)}))
+
+    with pytest.raises(desktop.StepProblem, match=problem):
+        desktop_mac.expand_package(package, tmp_path / "app")
+
+
+def test_a_name_cut_at_a_nul_or_given_twice_is_refused(tmp_path):
+    package = tmp_path / "p.nupkg"
+    package.write_bytes(nupkg(more={"lib/app/aQb": (b"x", 0o644)}).replace(b"lib/app/aQb", b"lib/app/a\x00b"))
+    with pytest.raises(desktop.StepProblem, match="control character"):
+        desktop_mac.expand_package(package, tmp_path / "app")
+
+    with pytest.warns(UserWarning, match="Duplicate"), zipfile.ZipFile(package, "w") as archive:
+        archive.writestr("lib/app/a", b"1")
+        archive.writestr("lib/app/a", b"2")
+    with pytest.raises(desktop.StepProblem, match="two entries for one name"):
+        desktop_mac.expand_package(package, tmp_path / "again")
+
+
+@pytest.mark.parametrize("package, problem", [
+    (nupkg(more={"lib/app/Contents/Info.plist": (info_plist(CFBundleIdentifier="com.fadenstack.office"), 0o644)}),
+     "CFBundleIdentifier is"),
+    (nupkg(more={"lib/app/Contents/Info.plist": (info_plist(FadenstackVersion="0.0.0"), 0o644)}), "FadenstackVersion is"),
+    (nupkg(more={"lib/app/Contents/Info.plist": (info_plist(CFBundleShortVersionString=VERSION), 0o644)}),
+     "CFBundleShortVersionString is"),
+    (nupkg(more={"lib/app/Contents/Info.plist": (b"broken", 0o644)}), "cannot be read"),
+    (nupkg(more={"Fadenstack.Desktop.nuspec": (nuspec(package_id="Fadenstack.Office"), 0o644)}), "does not give the id"),
+    (nupkg(more={"Fadenstack.Desktop.nuspec": (nuspec(version="0.0.0"), 0o644)}), "does not give the version"),
+    (nupkg(more={"Fadenstack.Desktop.nuspec": (b"<package", 0o644)}), "is not XML"),
+])
+def test_the_full_package_is_this_product_in_this_version(tmp_path, key, package, problem):
+    run_layout(add_mac(prerelease(tmp_path / "src", key), package=package), tmp_path / "work")
+    mac = FakeMac()
+
+    with pytest.raises(desktop.StepProblem, match=problem):
+        desktop_mac.check(tmp_path / "work", mac, tmp_path / "repository")
+    assert mac.calls == []
+
+
+@pytest.mark.parametrize("files, problem", [
+    ({}, "it installs 0"),
+    ({"Fadenstack.Desktop.pkg/Payload/Other.app/Contents/Info.plist": info_plist()}, "it installs 2"),
+    ({IN_PAYLOAD + "Info.plist": info_plist(FadenstackVersion="0.0.0")}, "FadenstackVersion is"),
+    ({IN_PAYLOAD + "Info.plist": info_plist(CFBundleIdentifier="com.fadenstack.office")}, "CFBundleIdentifier is"),
+    ({IN_PAYLOAD + "Info.plist": info_plist(CFBundleShortVersionString="9.9.9")}, "CFBundleShortVersionString is"),
+    ({IN_PAYLOAD + "a\nb": b""}, "control character"),
+])
+def test_the_setup_package_installs_this_app_in_this_version(mac_work, files, problem):
+    mac = FakeMac({**payload(), **files} if files else {})
+
+    with pytest.raises(desktop.StepProblem, match=problem):
+        desktop_mac.check(mac_work, mac, mac_work.parent / "repository")
+    assert not any(c[0] == "codesign" for c in mac.calls)
+
+
+@pytest.mark.parametrize("name", ["evil.exe", "notes.txt", "Fadenstack.Desktop-stable-win-x64-Setup.exe.cdx.json.bak",
+                                  "unlisted.bin.sigstore.json"])
+def test_a_file_no_checksum_list_accounts_for_is_refused(tmp_path, key, name):
+    src = prerelease(tmp_path / "src", key)
+    (src / name).write_bytes(b"?")
+
+    with pytest.raises(desktop.StepProblem, match="no checksum list accounts for"):
+        run_layout(src, tmp_path / "work")
+    assert not (tmp_path / "work" / "files").exists()
+
+
+def test_the_supply_chains_documents_beside_listed_files_are_published(tmp_path, key):
+    src = prerelease(tmp_path / "src", key)
+    for name in (desktop.setup_name(VERSION), "THIRD-PARTY-NOTICES.txt"):
+        for suffix in desktop._SUPPLY_CHAIN:
+            (src / f"{name}{suffix}").write_text("{}", encoding="ascii")
+
+    run_layout(src, tmp_path / "work")
+
+    assert (tmp_path / "work" / "files" / f"{desktop.setup_name(VERSION)}.provenance.intoto.json").is_file()
