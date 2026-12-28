@@ -85,16 +85,17 @@ _ASSET_FIELDS = frozenset({"PackageId", "Version", "Type", "FileName", "SHA1", "
 #: Files that install or run something: with Mac files, only the checked setup and packages may be of these kinds.
 _MAC_PROGRAMS = (".pkg", ".nupkg", ".dmg", ".zip", ".exe", ".msi", ".tar", ".gz", ".tgz", ".xz", ".command", ".sh")
 
-# The notes' sentences about the Mac files.
-# Writer: wording pending
+# The notes' sentences about the Mac files: the Writer's, with Compliance's yes (28 Dec 2026). publish/desktop_mac.py
+# writes them in place of NOTES_MAC_MARK, and only once its check passed on exactly the files that get published.
 NOTES_MAC_PLATFORMS = "Windows and macOS (Apple silicon)"
-# Writer: wording pending
-NOTES_MAC_BUILD = "The Mac files are built on a Mac and signed by Emagin8 UG (haftungsbeschränkt)."
-# Writer: wording pending
-NOTES_MAC_SUMS = f"Check a Mac download against {MAC_SUMS}: in Terminal, `shasum -a 256 <file>`."
-# Writer: wording pending
-NOTES_MAC_SIGNER = ("Check the Mac setup with `pkgutil --check-signature <pkg>` and `spctl --assess --type install -vv <pkg>`: "
-                    f"both print `{MAC_SIGNER}`, and spctl also prints `source=Notarized Developer ID`.")
+NOTES_MAC_BUILD = ("The Mac setup (.pkg) and the update package (.nupkg) are built on a Mac. "
+                   "Emagin8 UG (haftungsbeschränkt) signs the setup and the app inside both packages.")
+NOTES_MAC_SUMS = f"Check a Mac download against {MAC_SUMS}. In Terminal, run `shasum -a 256 <file>`."
+NOTES_MAC_SIGNER = ("Check the Mac setup with `pkgutil --check-signature <pkg>` and `spctl --assess --type install -vv <pkg>`. "
+                    f"Both print `{MAC_SIGNER}`. `spctl` also prints `source=Notarized Developer ID`.")
+NOTES_MAC = f"{NOTES_MAC_BUILD} {NOTES_MAC_SUMS} {NOTES_MAC_SIGNER}"
+#: Where the Mac lines go in notes.md until the Mac check has passed: an HTML comment, so it shows nowhere.
+NOTES_MAC_MARK = "<!-- The Mac files' lines: publish/desktop_mac.py writes them here once its check passed. -->"
 
 #: The desktop's versions: x.y.z on the stable channel, x.y.z-preview.N on the preview channel (build-release.ps1 picks
 #: the channel so); PEP 440 reads both (0.1.0-preview.1 is 0.1.0rc1), as core's app list does. Nothing else is published.
@@ -454,7 +455,7 @@ def layout(src: Path, work: Path, tag: str, version: str, *, summary: str, sever
         "it says `Verified OK`. The signatures are not in Sigstore's public log, hence `--insecure-ignore-tlog=true`. "
         "The SBOMs and the vulnerability report are beside them.",
         "",
-        *([f"{NOTES_MAC_BUILD} {NOTES_MAC_SUMS} {NOTES_MAC_SIGNER}", ""] if mac_assets is not None else []),
+        *([NOTES_MAC_MARK, ""] if mac_assets is not None else []),
         "Download page: https://fadenstack.com/agents/desktop/",
         "",
         # Every release's notes end with where to report a vulnerability and where to get help (Compliance, 5 Dec 2026).

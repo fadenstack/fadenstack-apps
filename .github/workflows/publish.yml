@@ -151,6 +151,7 @@ jobs:
 
       # Gates everything below. Gatekeeper may be off on a hosted runner, and then it accepts anything: it is switched
       # on here, and the check fails all the same if it is still off. Without Mac files the script has nothing to do.
+      # Once all passed, it writes the notes' Mac lines (who signs the Mac files) where publish/desktop.py left their mark.
       - name: "desktop: the Mac files, as a Mac checks them"
         if: ${{ inputs.app == 'desktop' }}
         shell: bash

@@ -9,11 +9,13 @@ passes at once. Otherwise, first every file it looks at matches SHA256SUMS-osx-a
     Fadenstack.Desktop (com.fadenstack.desktop) in this version;
   - the setup package: signed with our Developer ID Installer certificate, stapled, notarised for Gatekeeper, and the one
     app in it has the same Info.plist;
-  - the app of the full package: codesign accepts it and every program in Contents/MacOS against the requirement of our
-    Developer ID (Apple anchor, our Team ID), every program has the hardened runtime, and the app is stapled and
-    notarised for Gatekeeper as ours.
+  - the app in the setup package and the app of the full package: codesign accepts each and every program in
+    Contents/MacOS against the requirement of our Developer ID (Apple anchor, our Team ID), every program has the
+    hardened runtime, and each app is stapled and notarised for Gatekeeper as ours.
 Any doubt fails, also a Gatekeeper that accepts only because it is switched off. The publish workflow publishes nothing
-unless this passes.
+unless this passes. Only then does it write the notes' Mac lines into WORK/notes.md, where publish/desktop.py left
+their mark: the public notes say who signs the Mac files only after a Mac checked exactly those files (Compliance,
+28 Dec 2026).
 """
 
 from __future__ import annotations
@@ -245,14 +247,26 @@ def installer_app(expanded: Path) -> list[Path]:
     return apps
 
 
-def check_setup(run: Runner, package: Path, version: str, scratch: Path) -> None:
-    """The setup package installs one app, and it is the desktop's in this version."""
+def check_setup(run: Runner, package: Path, version: str, scratch: Path) -> Path:
+    """The setup package installs one app, and it is the desktop's in this version; returns that app."""
     expanded = scratch / "setup"  # pkgutil makes it
     _checked(run, f"Unpacking {package.name}", ["pkgutil", "--expand-full", str(package), str(expanded)])
     apps = installer_app(expanded)
     if len(apps) != 1:
         raise desktop.StepProblem(f"{package.name} must install exactly one app; it installs {len(apps)}")
     check_info(apps[0], version, package.name)
+    return apps[0]
+
+
+def notes_mark(work: Path) -> list[str]:
+    """notes.md's lines, with the Mac lines' mark exactly once."""
+    path = work / "notes.md"
+    if not path.is_file():
+        raise desktop.StepProblem(f"{path} is not there: publish/desktop.py writes it first")
+    lines = path.read_text(encoding="utf-8").split("\n")
+    if lines.count(desktop.NOTES_MAC_MARK) != 1:
+        raise desktop.StepProblem(f"{path.name} must have the mark for the Mac lines exactly once")
+    return lines
 
 
 def programs_of(app: Path, package: str) -> list[Path]:
@@ -289,7 +303,8 @@ def check_app(run: Runner, app: Path, package: str) -> int:
 
 
 def check(work: Path, run: Runner = run_tool, repo_root: Path = desktop.REPO_ROOT) -> str:
-    """Checks the Mac files in *work*/files; returns the line that says what was found."""
+    """Checks the Mac files in *work*/files and, once all passed, writes the notes' Mac lines; returns the line that
+    says what was found."""
     files = work / "files"
     if not files.is_dir():
         raise desktop.StepProblem(f"{files} is not there: publish/desktop.py lays it out first")
@@ -300,6 +315,7 @@ def check(work: Path, run: Runner = run_tool, repo_root: Path = desktop.REPO_ROO
     # tool reads it.
     assets = desktop.check_mac(files, version, repo_root)
     assert assets is not None  # there are Mac files
+    notes = notes_mark(work)
     # The app is in the full package; a delta holds only differences (its bytes are checked against the list above,
     # and the updater checks the package it rebuilds from it against the full package's SHA-256 in the index).
     packages = [a["FileName"] for a in assets if a["Version"] == version and a["Type"] == "Full"]
@@ -314,12 +330,16 @@ def check(work: Path, run: Runner = run_tool, repo_root: Path = desktop.REPO_ROO
             check_nuspec(files / name, version)
             check_info(app, version, name)
             apps.append((app, name))
-        check_installer(run, files / desktop.mac_setup_name(version))
-        check_setup(run, files / desktop.mac_setup_name(version), version, scratch)
+        setup = files / desktop.mac_setup_name(version)
+        check_installer(run, setup)
+        programs += check_app(run, check_setup(run, setup, version, scratch), setup.name)
         for app, name in apps:
             programs += check_app(run, app, name)
-    return (f"desktop: the Mac setup and {len(packages)} package(s) are signed by {desktop.MAC_TEAM}, notarised and "
-            f"stapled; {programs} program(s) with the hardened runtime")
+    # Everything passed: only now the notes say who signs the Mac files.
+    notes[notes.index(desktop.NOTES_MAC_MARK)] = desktop.NOTES_MAC
+    (work / "notes.md").write_text("\n".join(notes), encoding="utf-8", newline="\n")
+    return (f"desktop: the Mac setup, the app in it and {len(packages)} package(s) are signed by {desktop.MAC_TEAM}, "
+            f"notarised and stapled; {programs} program(s) with the hardened runtime; the notes' Mac lines are written")
 
 
 def _main(argv: list[str]) -> int:

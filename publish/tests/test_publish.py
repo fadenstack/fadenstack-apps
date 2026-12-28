@@ -375,12 +375,9 @@ def test_a_release_with_mac_files_is_laid_out_with_them(tmp_path, key):
     assert notes.startswith(f"Fadenstack desktop agent {VERSION} for Windows and macOS (Apple silicon).\n")
     assert "Check a Windows download against SHA256SUMS:" in notes
     assert "The Windows setup, the zip and the full package are signed with cosign" in notes
-    assert "SHA256SUMS-osx-arm64" in notes and "`shasum -a 256 <file>`" in notes
-    assert "`pkgutil --check-signature <pkg>`" in notes and "`spctl --assess --type install -vv <pkg>`" in notes
-    # the certificate's spelling only as what the tools print, the publisher's name in prose with the umlaut
-    assert "`Developer ID Installer: Emagin8 UG (haftungsbeschrankt) (MK48G695FY)`" in notes
-    assert "signed by Emagin8 UG (haftungsbeschränkt)." in notes
-    assert notes.count("haftungsbeschrankt") == 1 and notes.count("haftungsbeschränkt") == 1
+    # who signs the Mac files: only once a Mac checked them (publish/desktop_mac.py), a mark until then
+    assert notes.count(desktop.NOTES_MAC_MARK + "\n") == 1
+    assert "Emagin8" not in notes and "pkgutil" not in notes and "SHA256SUMS-osx-arm64" not in notes
     assert "attestation" not in notes
 
 
@@ -509,7 +506,7 @@ class FakeMac:
                 (expanded / name).write_bytes(data)
         else:
             tool = args[0]
-        if tool == "verify":
+        if tool == "verify" and os.path.lexists(Path(args[-1]) / "Contents/MacOS/Faden.Alias"):  # the full package's app
             app = Path(args[-1])
             self.seen = {"link": os.readlink(app / "Contents/MacOS/Faden.Alias"),
                          "executable": os.access(app / "Contents/MacOS/Faden.Desktop", os.X_OK),
@@ -524,20 +521,73 @@ def mac_work(tmp_path, key) -> Path:
     return tmp_path / "work"
 
 
+def test_the_mac_lines_are_in_the_notes_once_the_mac_check_passed(mac_work):
+    before = (mac_work / "notes.md").read_text(encoding="utf-8")
+
+    desktop_mac.check(mac_work, FakeMac(), mac_work.parent / "repository")
+
+    notes = (mac_work / "notes.md").read_text(encoding="utf-8")
+    # The Writer's lines 2-4 word for word (Compliance's yes, 28 Dec 2026), in place of the mark and nowhere else.
+    mac_lines = (
+        "The Mac setup (.pkg) and the update package (.nupkg) are built on a Mac. Emagin8 UG (haftungsbeschränkt) signs "
+        "the setup and the app inside both packages. Check a Mac download against SHA256SUMS-osx-arm64. In Terminal, run "
+        "`shasum -a 256 <file>`. Check the Mac setup with `pkgutil --check-signature <pkg>` and "
+        "`spctl --assess --type install -vv <pkg>`. Both print "
+        "`Developer ID Installer: Emagin8 UG (haftungsbeschrankt) (MK48G695FY)`. `spctl` also prints "
+        "`source=Notarized Developer ID`.")
+    assert notes == before.replace(desktop.NOTES_MAC_MARK, mac_lines)
+    assert notes.startswith(f"Fadenstack desktop agent {VERSION} for Windows and macOS (Apple silicon).\n")
+    # the certificate's spelling only as what the tools print, the publisher's name in prose with the umlaut
+    assert notes.count("haftungsbeschrankt") == 1 and notes.count("haftungsbeschränkt") == 1
+    assert "attestation" not in notes and desktop.NOTES_MAC_MARK not in notes
+
+
+@pytest.mark.parametrize("answers", [{"verify": 1}, {"execute": 3}, {"display": GOOD["display"].replace("(runtime)", "")}])
+def test_a_mac_check_that_fails_leaves_the_notes_without_the_mac_lines(mac_work, answers):
+    before = (mac_work / "notes.md").read_text(encoding="utf-8")
+
+    with pytest.raises(desktop.StepProblem):
+        desktop_mac.check(mac_work, FakeMac(**answers), mac_work.parent / "repository")
+    assert (mac_work / "notes.md").read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("change", ["none", "twice", "gone"])
+def test_the_mac_check_needs_the_notes_mark_once_before_any_tool_runs(mac_work, change):
+    notes = mac_work / "notes.md"
+    text = notes.read_text(encoding="utf-8")
+    if change == "gone":
+        notes.unlink()
+    else:
+        mark = desktop.NOTES_MAC_MARK + "\n"
+        notes.write_text(text.replace(mark, "" if change == "none" else mark + mark), encoding="utf-8")
+    mac = FakeMac()
+
+    with pytest.raises(desktop.StepProblem, match="mark for the Mac lines exactly once|notes.md is not there"):
+        desktop_mac.check(mac_work, mac, mac_work.parent / "repository")
+    assert mac.calls == []
+
+
 def test_the_mac_check_passes_and_unpacks_the_app_as_the_updater_does(mac_work):
     mac = FakeMac()
 
     line = desktop_mac.check(mac_work, mac, mac_work.parent / "repository")
 
-    assert "2 program(s)" in line and "1 package(s)" in line
+    assert "3 program(s)" in line and "1 package(s)" in line
     assert mac.seen == {"link": "Faden.Desktop", "executable": True, "plist_executable": False}
-    assert [c[0] for c in mac.calls] == ["pkgutil", "xcrun", "spctl", "pkgutil", "codesign", "codesign", "codesign",
-                                         "codesign", "codesign", "xcrun", "spctl"]
+    assert [c[0] for c in mac.calls] == ["pkgutil", "xcrun", "spctl", "pkgutil",
+                                         "codesign", "codesign", "codesign", "xcrun", "spctl",
+                                         "codesign", "codesign", "codesign", "codesign", "codesign", "xcrun", "spctl"]
     # our Developer ID is codesign's own question, the requirement one argument
     verifies = [c for c in mac.calls if "--verify" in c]
-    assert len(verifies) == 3 and all(c[-3:-1] == ["-R", REQUIREMENT] and "--strict" in c for c in verifies)
+    assert len(verifies) == 5 and all(c[-3:-1] == ["-R", REQUIREMENT] and "--strict" in c for c in verifies)
+    # the app the setup installs is checked as the full package's app is: signature, ticket, Gatekeeper
+    apps = [Path(c[-1]) for c in mac.calls if "--deep" in c]
+    assert len(apps) == 2 and apps[0].as_posix().endswith("/setup/1.pkg/Payload/Fadenstack.app")
+    assert apps[1].as_posix().endswith("/0/Fadenstack.app")
+    assert [Path(c[-1]) for c in mac.calls if c[0] == "xcrun"][1:] == apps
+    assert [Path(c[-1]) for c in mac.calls if "execute" in c] == apps
     # the programs only, not the link
-    assert [Path(c[-1]).name for c in mac.calls if "--display" in c] == ["Faden.Desktop", "UpdateMac"]
+    assert [Path(c[-1]).name for c in mac.calls if "--display" in c] == ["Faden.Desktop", "Faden.Desktop", "UpdateMac"]
     assert mac.calls[0][-1] == str(mac_work / "files" / MAC_PKG)
 
 

@@ -154,11 +154,15 @@ and every `.nupkg` must be one that an index names for this version.
 - the app in the full package and the one app the `.pkg` installs: `Info.plist` says `com.fadenstack.desktop` in this
   version (`FadenstackVersion`, and `CFBundleShortVersionString` as its `x.y.z`);
 - the `.pkg`: signed by our Developer ID Installer certificate, stapled, and accepted by Gatekeeper as notarised;
-- the app in the full package: `codesign` accepts it and every program in `Contents/MacOS` against the requirement of our
-  Team ID, every program has the hardened runtime, and the app is stapled and accepted by Gatekeeper as notarised, from
-  our Developer ID Application certificate.
+- the app the `.pkg` installs and the app in the full package: `codesign` accepts each and every program in
+  `Contents/MacOS` against the requirement of our Team ID, every program has the hardened runtime, and each app is
+  stapled and accepted by Gatekeeper as notarised, from our Developer ID Application certificate.
 
 An answer from a runner with Gatekeeper switched off fails.
+
+Only once all of this passed does it write the notes' Mac lines (who builds and signs the Mac files, how to check them)
+into `notes.md`, in place of the mark `publish/desktop.py` left for them; the public notes say "signs" only of files a Mac
+checked (Compliance, 28 Dec 2026). A failed check leaves the mark, an HTML comment that shows nowhere.
 
 It lays out:
 - every file of the prerelease, for the public release;
