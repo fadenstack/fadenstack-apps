@@ -178,6 +178,9 @@ apps:
     summary:
       en: "Security update: your own AI's folder on this computer has better protection. Characters that hide text are removed from names before the AI reads them. Each sign-in has its own folder."
       de: "Sicherheitsupdate: Der Ordner Ihrer eigenen KI auf diesem Computer ist besser geschützt. Zeichen, die Text verbergen, werden aus Namen entfernt, bevor die KI sie liest. Jede Anmeldung hat ihren eigenen Ordner."
+      fr: "Mise à jour de sécurité : le dossier de votre propre IA sur cet ordinateur est mieux protégé. Les caractères qui masquent du texte sont supprimés des noms avant que l’IA ne les lise. Chaque compte connecté a son propre dossier."
+      es: "Actualización de seguridad: la carpeta de su propia IA en este equipo está mejor protegida. Los caracteres que ocultan texto se eliminan de los nombres antes de que la IA los lea. Cada cuenta con sesión iniciada tiene su propia carpeta."
+      zh: "安全更新：您自己的 AI 在此电脑上的文件夹现已得到更好的保护。名称中隐藏文本的字符会在 AI 读取前被移除。每个登录账户都有自己的文件夹。"
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/office-v0.3.12
     files:
     - platform: windows-x64
