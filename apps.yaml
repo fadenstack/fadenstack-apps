@@ -27,6 +27,8 @@ apps:
   reports_as:
   - Fadenstack desktop agent
   series:
+  - series: '0.2'
+    supported_until: 2027-12-08
   - series: '0.1'
     supported_until: 2027-12-08
   releases:
