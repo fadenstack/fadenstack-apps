@@ -14,15 +14,15 @@ apps:
     es: Agente de escritorio
     zh: 桌面代理
   description:
-    en: 'An AI teammate on your desktop: it reads what you share, points the way and hands work to Word, Excel and PowerPoint,
-      asking before every change.'
-    de: 'Ein KI-Teammitglied auf Ihrem Desktop: Es liest, was Sie teilen, zeigt den Weg und übergibt Arbeit an Word, Excel
-      und PowerPoint – und fragt vor jeder Änderung.'
-    fr: 'Un coéquipier IA sur votre bureau : il lit ce que vous partagez, montre le chemin et confie du travail à Word, Excel
-      et PowerPoint, et demande d’abord.'
-    es: 'Un compañero de IA en su escritorio: lee lo que comparte, le indica el camino y pasa trabajo a Word, Excel y PowerPoint,
-      preguntando antes de cada cambio.'
-    zh: 您桌面上的 AI 队友：它读取您共享的内容，指明操作位置，并把工作交给 Word、Excel 和 PowerPoint，每次更改前都会征求同意。
+    en: 'An AI teammate on your desktop: it reads what you share and points the way. On Windows, it also hands work to Word,
+      Excel and PowerPoint. It asks before any change you have not allowed.'
+    de: 'Ein KI-Teammitglied auf Ihrem Desktop: Es liest, was Sie teilen, und zeigt den Weg. Unter Windows übergibt es auch
+      Arbeit an Word, Excel und PowerPoint. Es fragt vor jeder Änderung, die Sie nicht zugelassen haben.'
+    fr: 'Un coéquipier IA sur votre bureau : il lit ce que vous partagez et montre le chemin. Sous Windows, il confie aussi
+      du travail à Word, Excel et PowerPoint. Il demande avant toute modification que vous n’avez pas autorisée.'
+    es: 'Un compañero de IA en su escritorio: lee lo que comparte y le indica el camino. En Windows, también pasa trabajo
+      a Word, Excel y PowerPoint. Pregunta antes de cualquier cambio que no haya permitido.'
+    zh: 您桌面上的 AI 队友：它读取您共享的内容并指明操作位置。在 Windows 上，它还会把工作交给 Word、Excel 和 PowerPoint。对于您未允许的任何更改，它都会先征求您的同意。
   page: https://fadenstack.com/agents/desktop/
   reports_as:
   - Fadenstack desktop agent
@@ -37,7 +37,15 @@ apps:
     date: '2027-01-01'
     severity: normal
     summary:
-      en: Fadenstack desktop agent 0.2.0
+      en: The desktop agent now runs on Macs with Apple silicon too. It adds dictation, a planner and notes, each off until
+        you switch it on.
+      de: Der Desktop-Agent läuft jetzt auch auf Macs mit Apple Silicon. Neu sind Spracheingabe, ein Planer und Notizen, jeweils
+        aus, bis Sie sie einschalten.
+      fr: L’agent de bureau fonctionne désormais aussi sur les Mac à puce Apple. Il ajoute la dictée, un planificateur et
+        des notes, chacun désactivé jusqu’à ce que vous l’activiez.
+      es: El agente de escritorio ahora también funciona en Mac con chip de Apple. Añade dictado, un planificador y notas,
+        cada uno desactivado hasta que lo active.
+      zh: 桌面代理现在也可在搭载 Apple 芯片的 Mac 上运行。新增语音输入、计划和笔记功能，每项功能在您开启前都保持关闭。
     notes_url: https://github.com/fadenstack/fadenstack-apps/releases/tag/desktop-v0.2.0
     files:
     - platform: windows-x64
