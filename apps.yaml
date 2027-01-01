@@ -15,14 +15,17 @@ apps:
     zh: 桌面代理
   description:
     en: 'An AI teammate on your desktop: it reads what you share and points the way. On Windows, it also hands work to Word,
-      Excel and PowerPoint. It asks before any change you have not allowed.'
+      Excel and PowerPoint. It asks before any change you have not allowed, except text it writes into your notes.'
     de: 'Ein KI-Teammitglied auf Ihrem Desktop: Es liest, was Sie teilen, und zeigt den Weg. Unter Windows übergibt es auch
-      Arbeit an Word, Excel und PowerPoint. Es fragt vor jeder Änderung, die Sie nicht zugelassen haben.'
+      Arbeit an Word, Excel und PowerPoint. Es fragt vor jeder Änderung, die Sie nicht zugelassen haben, außer bei Text, den
+      es in Ihre Notizen schreibt.'
     fr: 'Un coéquipier IA sur votre bureau : il lit ce que vous partagez et montre le chemin. Sous Windows, il confie aussi
-      du travail à Word, Excel et PowerPoint. Il demande avant toute modification que vous n’avez pas autorisée.'
+      du travail à Word, Excel et PowerPoint. Il demande avant toute modification que vous n’avez pas autorisée, sauf le texte
+      qu’il écrit dans vos notes.'
     es: 'Un compañero de IA en su escritorio: lee lo que comparte y le indica el camino. En Windows, también pasa trabajo
-      a Word, Excel y PowerPoint. Pregunta antes de cualquier cambio que no haya permitido.'
-    zh: 您桌面上的 AI 队友：它读取您共享的内容并指明操作位置。在 Windows 上，它还会把工作交给 Word、Excel 和 PowerPoint。对于您未允许的任何更改，它都会先征求您的同意。
+      a Word, Excel y PowerPoint. Pregunta antes de cualquier cambio que no haya permitido, salvo el texto que escribe en
+      sus notas.'
+    zh: 您桌面上的 AI 队友：它读取您共享的内容并指明操作位置。在 Windows 上，它还会把工作交给 Word、Excel 和 PowerPoint。对于您未允许的任何更改，它都会先征求您的同意，但它写入您笔记的文字除外。
   page: https://fadenstack.com/agents/desktop/
   reports_as:
   - Fadenstack desktop agent
